@@ -14,6 +14,7 @@
   5. 全市場／同類股平均值用今天的值近似明天
 
 單獨執行：python scripts/predict.py --backtest 15   用過去 15 個交易日的實際公告驗證各款
+          加 --live-avg：平均值改用「前一晚所知」的近似（模擬實際預測時的資訊）
 """
 import json
 import math
@@ -24,6 +25,7 @@ from datetime import date
 from common import ROOT, get_json, log, num
 
 CACHE = ROOT / "cache"
+FLAT_TOMORROW = True   # False＝舊做法（沿用今天的 6 日視窗），僅供回測比較
 COMMON_RE = re.compile(r"^[1-9]\d{3}$")          # 普通股（含 TDR 91xx）
 KEEP_RE = re.compile(r"^(?:[1-9]\d{3}[A-Z]?|00\d{2,4}[A-Z]?)$")
 
@@ -298,6 +300,7 @@ class Market:
             self.sh[c] = sh
         self.side = side  # {"m": [...], "dt": [...], "sbl": [...], "pe": [...]}
         self._avg = {}
+        self.live_avg = False   # 回測時設 True：每一天都用「前一天收盤後所知」的近似平均（模擬實際預測情境）
 
     # ---- 基本取值
     def px(self, c, i, t):
@@ -360,17 +363,31 @@ class Market:
         return m
 
     def averages(self, t):
-        """第 t 天（實際資料）全市場與同類股平均值；t==n 時用 n-1 近似"""
-        t = min(t, self.n - 1)
-        if t in self._avg:
-            return self._avg[t]
+        """第 t 天全市場與同類股平均值。
+        預測明天（t==n，或回測的 live_avg 模式）時還不知道當天行情：
+        - 價格類（累積漲跌幅、30/60/90 日漲跌幅）假設全市場明日「平盤」，視窗正確地往前滑一天
+          （舊做法直接沿用今天的 6 日視窗，會把明天就滑出的最舊一天算進去；大盤單日 ±6% 時誤差可達 6 個百分點）
+        - 量類（量比、週轉率）沿用今天數值"""
+        live = t >= self.n or self.live_avg
+        t = min(t, self.n)
+        b = t - 1 if live else t          # 實際有資料的最後一天
+        if (t, live) in self._avg:
+            return self._avg[(t, live)]
         keys = ["cum6", "chg30", "chg60", "chg90", "vm", "v6m", "turn", "cturn6"]
         tot = {k: [] for k in keys}
         sec = {}
         for c in self.cl:
-            if not COMMON_RE.match(c) or self.raw[c][t] is None:
+            if not COMMON_RE.match(c) or b < 0 or self.raw[c][b] is None:
                 continue
-            m = self.metrics(c, t, self.raw[c][t], self.vol[c][t])
+            m = self.metrics(c, b, self.raw[c][b], self.vol[c][b])
+            if live and FLAT_TOMORROW:
+                ref = self.px(c, b, t)
+                mp = self.metrics(c, t, ref, 0) if ref else {}
+                for k in ("cum6", "chg30", "chg60", "chg90"):
+                    if k in mp:
+                        m[k] = mp[k]
+                    else:
+                        m.pop(k, None)
             for k in keys:
                 if k in m:
                     tot[k].append(m[k])
@@ -379,7 +396,7 @@ class Market:
         avg = {k: (sum(v) / len(v) if v else 0.0) for k, v in tot.items()}
         savg = {ind: {k: (sum(v) / len(v), len(v)) for k, v in d.items()} for ind, d in sec.items()}
         # 依發行股數加權的本益比、股價淨值比平均值（全市場、同產業）
-        pe = self.side["pe"][t] if self.side.get("pe") else None
+        pe = self.side["pe"][b] if self.side.get("pe") else None
         pe_avg = pb_avg = None
         ind_pb = {}
         if pe:
@@ -387,7 +404,7 @@ class Market:
             mv_e = e_sum = mv_b = b_sum = 0.0
             acc = {}
             for c, (pe_v, pb_v) in pe.items():
-                sh, p = self.sh.get(c), (self.cl.get(c) or [None] * (t + 1))[t]
+                sh, p = self.sh.get(c), (self.cl.get(c) or [None] * (b + 1))[b]
                 if not sh or not p or not COMMON_RE.match(c):
                     continue
                 mv = sh * p
@@ -404,8 +421,8 @@ class Market:
             pe_avg = mv_e / e_sum if e_sum else None
             pb_avg = mv_b / b_sum if b_sum else None
             ind_pb = {k: v[0] / v[1] for k, v in acc.items() if v[1]}
-        self._avg[t] = {"all": avg, "sec": savg, "pe": pe_avg, "pb": pb_avg, "indpb": ind_pb}
-        return self._avg[t]
+        self._avg[(t, live)] = {"all": avg, "sec": savg, "pe": pe_avg, "pb": pb_avg, "indpb": ind_pb}
+        return self._avg[(t, live)]
 
 
 # ================================================================ 各款判定
@@ -824,6 +841,20 @@ def summarize(spec, cl, ref, etf, mk, c):
     return out
 
 
+MKT_SHIFT = 0.02   # 第一款敏感度：大盤（全體／同類平均）明日 ±2%
+
+
+def shifted_av(av, d):
+    """把全市場與同類股的累積漲跌幅平均整體平移 d（模擬明日大盤漲跌 d）"""
+    a = {**av, "all": {**av["all"]}, "sec": {}}
+    a["all"]["cum6"] = av["all"].get("cum6", 0.0) + d
+    for ind, s in av["sec"].items():
+        a["sec"][ind] = {**s}
+        if "cum6" in s:
+            a["sec"][ind]["cum6"] = (s["cum6"][0] + d, s["cum6"][1])
+    return a
+
+
 def predict_all(stocks, notices, days, today=None):
     """stocks: [{code, market}]；days: 截至資料日的交易日（需 ≥ 92 天）。回傳 {code: prediction}"""
     mks = build_markets(days[-95:], today=today)
@@ -849,6 +880,19 @@ def predict_all(stocks, notices, days, today=None):
                 res[k] = summarize(spec, cls, ref, etf, mk, code)
             except Exception as e:  # noqa: BLE001
                 res[k] = {"status": "nodata", "note": f"計算失敗：{e}"}
+        # 第一款對大盤的敏感度：明日大盤 +2%／−2% 時的觸發價區間
+        if res.get(1, {}).get("status") in ("possible", "certain", "impossible"):
+            sens, orig = {}, cls.av
+            for tag, d in (("up", MKT_SHIFT), ("dn", -MKT_SHIFT)):
+                try:
+                    cls.av = shifted_av(orig, d)
+                    r = summarize(cls.c1(), cls, ref, etf, mk, code)
+                    sens[tag] = r.get("ranges") or []
+                except Exception:  # noqa: BLE001
+                    pass
+                finally:
+                    cls.av = orig
+            res[1]["mkt"] = sens
         base = mk.px(code, mk.traded_before(code, t, 1)[0], t) if mk.traded_before(code, t, 1) else None
         m5 = mk.metrics(code, t, base, 0) if base else {}   # 明日漲跌 0% 時的累積＝前 5 日加總
         vol5 = mk.vol[code][-5:]
@@ -864,7 +908,7 @@ def predict_all(stocks, notices, days, today=None):
 
 
 # ================================================================ 回測
-def backtest(ndays):
+def backtest(ndays, live_avg=False):
     from fetch_data import fetch_notices, trading_days
     from common import TPE
     from datetime import datetime
@@ -876,6 +920,8 @@ def backtest(ndays):
     days = tdays[-(95 + ndays):]
     log(f"回測 {days[-ndays]} ~ {days[-1]}")
     mks = build_markets(days, need_side=ndays + 7, need_sbl=ndays + 61, need_pe=ndays + 1)
+    for mk in mks.values():
+        mk.live_avg = live_avg
     notices = fetch_notices(days[-(ndays + 35)], days[-1])
     nmap = notice_map(notices)
     stats = {}
@@ -925,6 +971,7 @@ def backtest(ndays):
 
 if __name__ == "__main__":
     if len(sys.argv) > 2 and sys.argv[1] == "--backtest":
-        backtest(int(sys.argv[2]))
+        FLAT_TOMORROW = "--old-avg" not in sys.argv
+        backtest(int(sys.argv[2]), live_avg="--live-avg" in sys.argv)
     else:
         print(__doc__)
