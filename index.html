@@ -75,6 +75,8 @@ header.top .wrap{display:flex;align-items:center;gap:10px;height:58px}
 .tab[aria-selected="true"]{color:#fff;background:var(--text);border-color:var(--text)}
 :root[data-theme="dark"] .tab[aria-selected="true"]{color:var(--bg)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .tab[aria-selected="true"]{color:var(--bg)}}
+.tab{white-space:nowrap}
+@media (max-width:560px){.tabs{gap:5px}.tab{padding:7px 10px;font-size:14px;gap:4px}}
 .tab .n{font-weight:600;font-size:12px;background:color-mix(in srgb,currentColor 16%,transparent);border-radius:99px;padding:0 7px}
 
 .alerts{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
@@ -258,6 +260,40 @@ footer{color:var(--muted);font-size:12.5px;margin:36px 0 28px;line-height:1.75}
 footer details{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-bottom:14px;color:var(--text)}
 footer summary{cursor:pointer;font-weight:700}
 footer ol,footer ul{margin:8px 0;padding-left:20px}
+/* 自選股 */
+.star{display:inline-block;cursor:pointer;font-size:15px;line-height:1;color:var(--muted);opacity:.55;margin-right:5px;vertical-align:-1px;transition:transform .12s,color .12s,opacity .12s;user-select:none}
+.star:hover{color:#f5b301;opacity:1;transform:scale(1.2)}
+.star.on{color:#f5b301;opacity:1}
+.wbtn{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:5px 11px;cursor:pointer;font-size:13px;white-space:nowrap}
+.wbtn:hover{border-color:#f5b301}
+.wbtn.on{border-color:#f5b301;background:color-mix(in srgb,#f5b301 12%,var(--panel))}
+.wbtn .s{color:#f5b301;font-size:15px}
+.wadd{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.wadd input{flex:1;min-width:180px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 11px;color:var(--text);font:inherit;font-size:14px}
+.wadd button{border:0;border-radius:10px;padding:8px 16px;background:var(--text);color:var(--panel);font-weight:700;cursor:pointer}
+.wl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.wl{display:block;text-decoration:none;border:1px solid var(--line);border-radius:13px;padding:12px 13px 12px 15px;background:var(--panel);position:relative;transition:transform .12s,border-color .12s}
+.wl:hover{transform:translateY(-1px);border-color:var(--muted)}
+.wl::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;border-radius:0 3px 3px 0;background:var(--lv)}
+.wl .t{display:flex;align-items:baseline;gap:6px;font-weight:700;font-size:15px}
+.wl .t .px{margin-left:auto;font-weight:600;font-size:13.5px;white-space:nowrap}
+.wl .t .rm{color:var(--muted);cursor:pointer;font-weight:400;font-size:17px;padding:0 2px;margin-left:2px;line-height:1}
+.wl .t .rm:hover{color:var(--accent)}
+.wl .bd{display:flex;flex-wrap:wrap;gap:5px;margin:7px 0 8px}
+.badge{font-size:12px;border-radius:7px;padding:1px 8px;font-weight:600;background:var(--panel2);color:var(--muted);white-space:nowrap}
+.badge.b1{background:var(--lv3);color:#fff}.badge.b2{background:color-mix(in srgb,var(--lv2) 18%,transparent);color:var(--lv2)}
+.badge.b3{background:color-mix(in srgb,var(--lv1) 20%,transparent);color:#b07d00}
+.badge.bact{background:var(--accent);color:#fff}.badge.bsafe{background:var(--ok-soft);color:var(--ok)}
+.badge.again{background:var(--accent-soft);color:var(--accent)}
+.tm{border-radius:9px;padding:7px 10px;font-size:13.5px;line-height:1.5;background:var(--panel2)}
+.tm.risk{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.tm.safe{background:var(--ok-soft);color:var(--ok)}
+.tm small{display:block;color:var(--muted);font-size:12px;font-weight:400}
+.wl .mini{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:9px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.wl .mini .pips{margin-top:2px}.wl .mini .pips i{height:5px}
+.banner{display:flex;align-items:center;gap:10px;margin-top:14px;padding:10px 14px;border-radius:12px;border:1px solid color-mix(in srgb,#f5b301 50%,var(--line));background:color-mix(in srgb,#f5b301 10%,var(--panel));cursor:pointer;font-size:14px}
+.banner b{color:var(--accent)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:var(--panel);padding:9px 16px;border-radius:10px;font-size:14px;z-index:50;box-shadow:0 6px 20px rgba(0,0,0,.25);white-space:nowrap}
 .err{background:var(--accent-soft);color:var(--accent);padding:14px;border-radius:12px;margin:20px 0}
 </style>
 </head>
@@ -323,6 +359,8 @@ const ICON = {
   file: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>',
   lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>',
+  star: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 2.5 2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg>',
+  share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>',
   info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg>',
 };
 const card = (o, body) => `<section class="card ${o.hot ? 'hot' : ''}"><div class="card-h"><span class="ic" style="--c:${o.c || 'var(--info)'}">${ICON[o.icon]}</span><h2>${o.title}</h2>${o.sub ? `<span class="sub">${o.sub}</span>` : ''}${o.right ? `<span class="right">${o.right}</span>` : ''}</div>${o.raw ? body : `<div class="card-b">${body}</div>`}</section>`;
@@ -465,11 +503,129 @@ function prepare() {
   }
 }
 
+/* ---------- 自選股（存在本機瀏覽器） ---------- */
+let WATCH = store.get('watch', []);
+const isW = c => WATCH.includes(c);
+const saveW = () => store.set('watch', WATCH);
+let ALL = {};   // 全市場：代號 → {code, name, market, price, changePct}
+function toast(msg) {
+  const el = document.createElement('div'); el.className = 'toast'; el.textContent = msg;
+  document.body.appendChild(el); setTimeout(() => el.remove(), 2200);
+}
+function toggleW(code) {
+  if (isW(code)) WATCH = WATCH.filter(c => c !== code); else WATCH = [...WATCH, code];
+  saveW();
+  const n = ALL[code] ? ALL[code].name : (DATA.stocks.find(s => s.code === code) || {}).name || '';
+  toast(isW(code) ? `已加入自選：${code} ${n}` : `已移出自選：${code} ${n}`);
+}
+// 自選股的完整狀態；不在風險清單裡的＝近 30 個營業日無注意紀錄
+const watchItem = code => DATA.stocks.find(s => s.code === code) || (ALL[code] ? { ...ALL[code], safe: true } : { code, name: '', safe: true, unknown: true });
+// 排序：明日有處置風險 → 處置中 → 最快天數 → 無注意
+function watchRank(s) {
+  if (s.safe) return 900;
+  if (s._d && s._d.lv !== 'none') return s._d.score / 1000;
+  if (s.active) return 100;
+  return 200 + (s.fastest || 9) * 10 + ((s._t || {}).score ?? 99) / 1000;
+}
+const watchList = () => WATCH.map(watchItem).sort((a, b) => watchRank(a) - watchRank(b) || a.code.localeCompare(b.code));
+const ordinal = s => s.nextType === '再次' ? '第二次處置（再次）' : '第一次處置';
+const chgText = s => s.change != null ? fmtChg(s) : s.changePct != null ? `<span class="${s.changePct > 0 ? 'up' : s.changePct < 0 ? 'down' : ''}">${s.changePct > 0 ? '+' : ''}${s.changePct.toFixed(2)}%</span>` : '';
+function watchCard(s) {
+  const head = `<div class="t"><span>${esc(s.code)} ${esc(s.name)}</span><span class="px tnum">${s.price != null ? `${fmtPx(s.price)} <span style="font-size:12px">${chgText(s)}</span>` : ''}</span><span class="rm" data-unwatch="${s.code}" role="button" title="移出自選">×</span></div>`;
+  if (s.safe) {
+    return `<a class="wl" href="#/${s.code}" style="--lv:var(--ok)">${head}
+      <div class="bd"><span class="badge bsafe">近 30 日無注意紀錄</span>${s.market ? `<span class="badge">${MKT[s.market]}</span>` : ''}</div>
+      <div class="tm safe">${s.unknown ? '查無此代號的行情資料' : '明日不會進處置'}<small>處置進度皆為 0；最快也要連續 3 日達第一款才會處置</small></div></a>`;
+  }
+  if (s.active) {
+    const a = s.active, left = bizDaysAfter(DATA.dataDate, a.end);
+    return `<a class="wl" href="#/${s.code}" style="--lv:var(--accent)">${head}
+      <div class="bd"><span class="badge bact">${a.upcoming ? '即將處置' : '處置中'}</span><span class="badge again">${esc(a.type || '處置')}</span><span class="badge">${md(a.start)}～${md(a.end)}</span></div>
+      <div class="tm risk">${a.upcoming ? `${md(a.start)} 起處置` : `處置中，約再 ${left} 個營業日出關`}<small>${esc(a.reason)}</small></div></a>`;
+  }
+  const f = s.fastest, d = s._d, t = s._t;
+  const tRisk = t && !['none', 'na'].includes(t.lv);
+  let tm;
+  if (d && d.lv !== 'none') tm = `<div class="tm risk">⚠ 明日有處置風險：${tmrText(s, d)}<small>只差 1 日，明日被公布注意就可能進入${ordinal(s)}</small></div>`;
+  else if (d) tm = `<div class="tm">明日不會進處置<small>只差 1 日，但依預測明日第 1~8 款都不會觸發</small></div>`;
+  else tm = `<div class="tm ${tRisk ? '' : 'safe'}">明日不會進處置（最快 ${f} 日）<small>${tRisk ? `明日注意：${tmrText(s, t)}，會增加處置進度` : '明日第 1~8 款都不會觸發'}</small></div>`;
+  const mini = `<div class="mini">${COND.map(c => { const v = s[c.k]; return `<div>${c.short} ${v}/${c.need}${pips(Math.min(v, c.need), c.need, 'l' + level(Math.min(v / c.need, 1)))}</div>`; }).join('')}</div>`;
+  return `<a class="wl" href="#/${s.code}" style="--lv:${f === 1 ? 'var(--lv3)' : f === 2 ? 'var(--lv2)' : 'var(--lv1)'}">${head}
+    <div class="bd"><span class="badge b${f}">最快 ${f} 日進處置</span><span class="badge ${s.nextType === '再次' ? 'again' : ''}">下次：${ordinal(s)}</span><span class="badge">處置 ${s.nextPeriod} 日</span></div>
+    ${tm}${mini}</a>`;
+}
+function watchPanel() {
+  const list = watchList();
+  const risk = list.filter(s => s._d && s._d.lv !== 'none').length;
+  const add = `<form class="wadd" id="wadd"><input id="wq" list="wopts" placeholder="輸入股號或名稱加入自選，例如 2330 或 台積電" autocomplete="off"><datalist id="wopts"></datalist><button type="submit">＋ 加入</button></form>`;
+  const body = add + (list.length ? `<div class="wl-grid">${list.map(watchCard).join('')}</div>`
+    : '<div class="empty" style="padding:24px">還沒有自選股。在上方輸入股號，或在列表、個股頁點 ☆ 加入。</div>');
+  return card({ icon: 'star', c: '#f5b301', hot: risk > 0, title: '自選股',
+    sub: `${list.length} 檔${risk ? `・<b style="color:var(--accent)">${risk} 檔明日有處置風險</b>` : ''}・存在這台裝置的瀏覽器`,
+    right: list.length ? `<button class="wbtn" id="wshare" title="複製連結，在手機或其他電腦開啟即可帶入同一份自選股">${ICON.share.replace('<svg', '<svg style="width:15px;height:15px"')}同步到其他裝置</button>` : '' }, body);
+}
+function findStock(q) {
+  const names = Object.values(ALL);
+  const code = q.split(/\s+/)[0].toUpperCase();
+  if (ALL[code]) return code;
+  const exact = names.find(x => x.name === q);
+  if (exact) return exact.code;
+  const part = names.filter(x => x.name.includes(q));
+  if (part.length > 1) return { many: part.length };
+  return part.length ? part[0].code : null;
+}
+function bindWatch() {
+  const f = $('#wadd');
+  if (f) {
+    const dl = $('#wopts'), names = Object.values(ALL);
+    // datalist 只放符合目前輸入的前 30 筆
+    $('#wq').oninput = e => {
+      const q = e.target.value.trim().toLowerCase();
+      dl.innerHTML = q ? names.filter(x => x.code.toLowerCase().startsWith(q) || x.name.toLowerCase().includes(q)).slice(0, 30)
+        .map(x => `<option value="${x.code} ${esc(x.name)}">`).join('') : '';
+    };
+    f.onsubmit = e => {
+      e.preventDefault();
+      const q = $('#wq').value.trim();
+      if (!q) return;
+      const hit = findStock(q);
+      if (!hit) { toast(`找不到「${q}」`); return; }
+      if (hit.many) { toast(`「${q}」符合 ${hit.many} 檔，請從下拉清單選一檔`); return; }
+      if (isW(hit)) { toast(`${hit} 已在自選股`); return; }
+      toggleW(hit); renderList();
+      const i = $('#wq'); if (i) i.focus();
+    };
+  }
+  const sh = $('#wshare');
+  if (sh) sh.onclick = () => {
+    const url = location.origin + location.pathname + '#/w=' + WATCH.join(',');
+    const done = () => toast('已複製連結，在其他裝置開啟即可帶入自選股');
+    if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, () => prompt('複製這個連結，在其他裝置開啟：', url));
+    else prompt('複製這個連結，在其他裝置開啟：', url);
+  };
+}
+// 星號與移出鈕在 <a> 裡面：攔下點擊，不要開個股頁
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-star],[data-unwatch],[data-wtoggle]');
+  if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  const code = b.dataset.star || b.dataset.unwatch || b.dataset.wtoggle;
+  toggleW(code);
+  if (b.dataset.star) {
+    b.classList.toggle('on', isW(code)); b.textContent = isW(code) ? '★' : '☆';
+    const n = document.querySelector('[data-tab="watch"] .n'); if (n) n.textContent = WATCH.length;
+  } else if (b.dataset.wtoggle) {
+    b.classList.toggle('on', isW(code)); b.innerHTML = wbtnInner(code);
+  } else renderList();
+}, true);
+const wbtnInner = code => `<span class="s">${isW(code) ? '★' : '☆'}</span>${isW(code) ? '已加入自選' : '加入自選'}`;
+
 /* ---------- 篩選 ---------- */
 function filtered() {
   if (!DATA) return [];
+  if (st.tab === 'watch') return watchList();
   const q = st.q.trim().toLowerCase();
-  let a = DATA.stocks.filter(s => st.tab === 'active' ? s.active : !s.active);
+  let a =DATA.stocks.filter(s => st.tab === 'active' ? s.active : !s.active);
   if (st.market !== 'all') a = a.filter(s => s.market === st.market);
   if (st.kind !== 'all') a = a.filter(s => s.nextType === st.kind);
   if (st.tab === 'risk' && st.fast) a = a.filter(s => s.fastest === st.fast);
@@ -522,15 +678,19 @@ function renderList() {
   VIEW = filtered();
   const counts = [1, 2, 3].map(d => all.filter(s => !s.active && s.fastest === d && mk(s)).length);
   const colors = ['var(--lv3)', 'var(--lv2)', 'var(--muted)'];
+  const wRisk = watchList().filter(s => s._d && s._d.lv !== 'none');
   app.innerHTML = `
   <div class="tabs" role="tablist">
+    <button class="tab" role="tab" data-tab="watch" aria-selected="${st.tab === 'watch'}"><span style="color:#f5b301">★</span>自選股<span class="n">${WATCH.length}</span></button>
     <button class="tab" role="tab" data-tab="risk" aria-selected="${st.tab === 'risk'}">風險股<span class="n">${nRisk}</span></button>
     <button class="tab" role="tab" data-tab="active" aria-selected="${st.tab === 'active'}">處置中<span class="n">${nAct}</span></button>
   </div>
+  ${st.tab === 'watch' ? watchPanel() : ''}
+  ${st.tab === 'risk' && wRisk.length ? `<div class="banner" data-tab="watch"><span style="color:#f5b301;font-size:18px">★</span><span>自選股中 <b>${wRisk.map(s => `${esc(s.code)} ${esc(s.name)}`).join('、')}</b> 明日有處置風險</span><span style="margin-left:auto;color:var(--muted);white-space:nowrap">查看 ›</span></div>` : ''}
   ${st.tab === 'risk' ? `${alertPanel()}
   <div class="stats">${counts.map((n, i) => `<button class="stat" style="--c:${colors[i]}" data-fast="${i + 1}" aria-pressed="${st.fast === i + 1}"><b>${n}</b><span>最快 ${i + 1} 日可能處置</span></button>`).join('')}
     <button class="stat" style="--c:var(--info)" data-tab="active"><b>${all.filter(s => s.active && mk(s)).length}</b><span>處置中／即將處置</span></button></div>` : ''}
-  ${card({ icon: 'list', title: st.tab === 'risk' ? '風險股列表' : '處置中列表', sub: st.tab === 'risk' ? '近 30 個營業日有注意紀錄' : '處置期間內與已公布即將處置', right: `<span class="chip"><b id="cnt">${VIEW.length}</b> 檔</span>`, raw: true }, `
+  ${st.tab === 'watch' ? '' : card({ icon: 'list', title: st.tab === 'risk' ? '風險股列表' : '處置中列表', sub: st.tab === 'risk' ? '近 30 個營業日有注意紀錄' : '處置期間內與已公布即將處置', right: `<span class="chip"><b id="cnt">${VIEW.length}</b> 檔</span>`, raw: true }, `
     <div class="toolbar">
       ${st.tab === 'risk' ? seg('kind', [['all', '全部'], ['首次', '首次'], ['再次', '再次']], st.kind) : ''}
       ${seg('market', [['all', '全部'], ['TWSE', '上市'], ['TPEx', '上櫃']], st.market)}
@@ -542,6 +702,7 @@ function renderList() {
     </div>
     <div id="list">${listRows()}</div>`)}`;
   bindList();
+  bindWatch();
 }
 
 function listRows() {
@@ -550,7 +711,7 @@ function listRows() {
     ? `<div class="row head act"><div>股票</div><div class="num">收盤</div><div class="num">漲跌</div><div>處置期間</div><div>處置別</div><div>剩餘</div><div>處置原因</div><div class="num">成交量</div></div>`
     : `<div class="row head"><div>股票</div><div class="num">收盤</div><div class="num">漲跌</div>${COND.map(c => `<div title="${c.desc}">${c.short}</div>`).join('')}<div class="nx-cell" title="明日收盤漲跌多少會達第 1~8 款任一款（計入處置）">明日注意</div><div style="text-align:center">最快</div></div>`;
   return head + VIEW.map(s => {
-    const name = `<div class="name"><span class="t">${esc(s.code)} ${esc(s.name)}</span><span class="c">${MKT[s.market]}${s.active ? `<span class="tag active">${s.active.upcoming ? '即將處置' : '處置中'}</span>` : s.nextType === '再次' ? '<span class="tag again">再次</span>' : ''}${!s.active && s.nextPeriod === 7 ? '<span class="tag" title="計算期間曾因當沖第十三款公布注意，處置期間 7 日">7日</span>' : ''}</span></div>`;
+    const name = `<div class="name"><span class="t"><span class="star ${isW(s.code) ? 'on' : ''}" data-star="${s.code}" role="button" title="加入／移出自選股">${isW(s.code) ? '★' : '☆'}</span>${esc(s.code)} ${esc(s.name)}</span><span class="c">${MKT[s.market]}${s.active ? `<span class="tag active">${s.active.upcoming ? '即將處置' : '處置中'}</span>` : s.nextType === '再次' ? '<span class="tag again">再次</span>' : ''}${!s.active && s.nextPeriod === 7 ? '<span class="tag" title="計算期間曾因當沖第十三款公布注意，處置期間 7 日">7日</span>' : ''}</span></div>`;
     const pc = `<div class="pc"><div class="num price">${fmtPx(s.price)}</div><div class="num" style="font-size:12.5px">${fmtChg(s)}</div></div>`;
     if (st.tab === 'active') {
       const a = s.active, left = bizDaysAfter(DATA.dataDate, a.end);
@@ -572,8 +733,9 @@ function bindList() {
   app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { st.tab = b.dataset.tab; st.sort = 'default'; st.fast = 0; save(); renderList(); });
   app.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { st[b.dataset.f] = b.dataset.v; save(); renderList(); });
   app.querySelectorAll('[data-fast]').forEach(b => b.onclick = () => { const v = +b.dataset.fast; st.fast = st.fast === v ? 0 : v; renderList(); });
-  $('#sort').onchange = e => { st.sort = e.target.value; save(); renderList(); };
-  const q = $('#q');
+  const so = $('#sort'), q = $('#q');
+  if (!so) return;
+  so.onchange = e => { st.sort = e.target.value; save(); renderList(); };
   q.oninput = () => { st.q = q.value; VIEW = filtered(); $('#list').innerHTML = listRows(); $('#cnt').textContent = VIEW.length; };
 }
 
@@ -668,7 +830,17 @@ const STATUS = { counted: '計入', reset: '處置前，不計入', clause: '第
 
 function renderDetail(code) {
   const s = DATA.stocks.find(x => x.code === code);
-  if (!s) { app.innerHTML = `<button class="back" onclick="history.back()">‹ 返回</button><div class="empty">找不到 ${esc(code)}（近 30 個營業日沒有注意或處置紀錄）</div>`; return; }
+  if (!s) {
+    const a = ALL[code];
+    app.innerHTML = `<button class="back" id="back">‹ 返回列表</button>` + (a ? `<section class="card"><div class="hero">
+      <div class="ring" style="--p:0;--c:var(--ok)"><div>${ICON.check.replace('<svg', '<svg style="width:28px;height:28px;color:var(--ok)"')}<small>安全</small></div></div>
+      <div><h1>${esc(a.code)} ${esc(a.name)}</h1><div class="sub"><span class="tag">${MKT[a.market]}</span><span>資料日 ${mdw(DATA.dataDate)}</span><button class="wbtn ${isW(code) ? 'on' : ''}" data-wtoggle="${code}">${wbtnInner(code)}</button></div></div>
+      <div class="px"><b>${fmtPx(a.price)}</b>${chgText(a)}</div>
+      <div class="verdict ok">${ICON.check}<span>近 30 個營業日沒有注意紀錄，四項處置條件進度皆為 0<span class="k2">明日不會進處置；最快也要連續 3 個營業日達第一款才會處置</span></span></div>
+    </div></section>` : `<div class="empty">找不到 ${esc(code)}</div>`);
+    $('#back').onclick = goBack;
+    return;
+  }
   if (!VIEW.length) VIEW = filtered();
   const idx = VIEW.findIndex(x => x.code === code);
   let verdict, ring;
@@ -704,7 +876,7 @@ function renderDetail(code) {
   <section class="card"><div class="hero">
     ${ring}
     <div><h1>${esc(s.code)} ${esc(s.name)}</h1>
-      <div class="sub"><span class="tag">${MKT[s.market]}</span>${s.nextType === '再次' && !s.active ? '<span class="tag again">30 日內曾處置</span>' : ''}<span>資料日 ${mdw(DATA.dataDate)}</span></div></div>
+      <div class="sub"><span class="tag">${MKT[s.market]}</span>${s.nextType === '再次' && !s.active ? '<span class="tag again">30 日內曾處置</span>' : ''}<span>資料日 ${mdw(DATA.dataDate)}</span><button class="wbtn ${isW(code) ? 'on' : ''}" data-wtoggle="${code}">${wbtnInner(code)}</button></div></div>
     <div class="px"><b>${fmtPx(s.price)}</b>${fmtChg(s)}<div style="font-size:12px;color:var(--muted)">成交量 ${fmtVol(s.volume)}</div></div>
     ${verdict}
   </div></section>
@@ -739,13 +911,24 @@ function renderDetail(code) {
 const goBack = () => { location.hash = '#/'; };
 function route() {
   if (!DATA) return;
+  // 其他裝置帶過來的自選股連結：#/w=2330,3653
+  const w = location.hash.match(/^#\/w=([0-9A-Za-z,]*)$/);
+  if (w) {
+    const add = [...new Set(w[1].split(',').map(x => x.trim().toUpperCase()))].filter(x => ALL[x] && !isW(x));
+    WATCH = [...WATCH, ...add]; saveW();
+    st.tab = 'watch'; save();
+    history.replaceState(null, '', location.pathname + '#/');
+    renderList();
+    toast(add.length ? `已帶入 ${add.length} 檔自選股` : '這些股票都已在自選股');
+    return;
+  }
   const m = location.hash.match(/^#\/([0-9A-Za-z]+)$/);
   if (m) renderDetail(m[1].toUpperCase()); else renderList();
 }
 window.addEventListener('hashchange', route);
 document.addEventListener('keydown', e => {
   const m = location.hash.match(/^#\/([0-9A-Za-z]+)$/);
-  if (!m || e.target.matches('input,select,textarea')) return;
+  if (!m || (e.target.closest && e.target.closest('input,select,textarea'))) return;
   if (e.key === 'Escape') { goBack(); return; }
   if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
     const i = VIEW.findIndex(x => x.code === m[1].toUpperCase());
@@ -761,6 +944,9 @@ document.addEventListener('contextmenu', e => {
 fetch('data/risk.json?t=' + Date.now()).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
   DATA = d;
   prepare();
+  // 全市場清單（舊資料沒有 all 時，用風險清單代替）
+  for (const [code, name, m, price, changePct] of d.all || []) ALL[code] = { code, name, market: m ? 'TPEx' : 'TWSE', price, changePct };
+  for (const s of d.stocks) if (!ALL[s.code]) ALL[s.code] = { code: s.code, name: s.name, market: s.market, price: s.price, changePct: s.changePct };
   const up = new Date(d.updated);
   const nx = nextUpdate();
   $('#meta').innerHTML = `<span class="chip" title="更新於 ${up.toLocaleString('zh-TW', { hour12: false })}"><span class="dot"></span>資料日 <b>${mdw(d.dataDate)}</b></span>${nx ? `<span class="chip nx">下次更新 <b>${nx}</b></span>` : ''}`;

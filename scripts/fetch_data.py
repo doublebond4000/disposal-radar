@@ -142,7 +142,7 @@ def fetch_quotes(data_date):
                     diff = num(r[10])
                     sign = -1 if "-" in str(r[9]) else 1
                     chg = None if diff is None else sign * diff
-                    q[r[0].strip()] = {"price": close, "change": chg,
+                    q[r[0].strip()] = {"price": close, "change": chg, "name": str(r[1]).strip(), "market": "TWSE",
                                        "volume": round((num(r[2]) or 0) / 1000)}
     except Exception as e:  # noqa: BLE001
         log(f"  證交所行情失敗：{e}")
@@ -152,7 +152,7 @@ def fetch_quotes(data_date):
         for t in d.get("tables") or []:
             for r in t.get("data") or []:
                 # 代號, 名稱, 收盤, 漲跌, 開盤, 最高, 最低, 成交股數, ...
-                q[str(r[0]).strip()] = {"price": num(r[2]), "change": num(r[3]),
+                q[str(r[0]).strip()] = {"price": num(r[2]), "change": num(r[3]), "name": str(r[1]).strip(), "market": "TPEx",
                                         "volume": round((num(r[7]) or 0) / 1000)}
     except Exception as e:  # noqa: BLE001
         log(f"  櫃買行情失敗：{e}")
@@ -326,6 +326,9 @@ def main():
         "dataDate": data_date.isoformat(),
         "tradingDays": [d.isoformat() for d in tdays[-RECORD_DAYS:]],
         "stocks": stocks,
+        # 全市場股票清單（自選股搜尋與「無注意紀錄」股票的價格）：[代號, 名稱, 0=上市/1=上櫃, 收盤, 漲跌%]
+        "all": [[c, v.get("name", ""), 0 if v.get("market") == "TWSE" else 1, v.get("price"), v.get("changePct")]
+                for c, v in sorted(quotes.items()) if is_stock_code(c) and v.get("name")],
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
