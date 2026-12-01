@@ -23,134 +23,32 @@
 """
 import json
 import re
-import ssl
-import sys
-import time
-import urllib.request
-from datetime import date, datetime, timedelta, timezone
-from pathlib import Path
+from datetime import datetime, timedelta
 
-TPE = timezone(timedelta(hours=8))
-ROOT = Path(__file__).resolve().parent.parent
+from common import (ROOT, TPE, clean_text, get_json, is_stock_code, log, num,
+                    parse_clauses, parse_period, roc_to_date)
+
 OUT = ROOT / "data" / "risk.json"
-UA = "Mozilla/5.0 (compatible; disposal-radar/1.0)"
 
 NOTICE_WINDOW = 30   # 條件4 的視窗
 RECORD_DAYS = 60     # 處置紀錄顯示天數（營業日）
 
-CN_NUM = {"一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7,
-          "八": 8, "九": 9, "十": 10}
-
-
-# ---------------------------------------------------------------- 工具函式
-def log(*a):
-    print(*a, file=sys.stderr, flush=True)
-
-
-_ctx = ssl.create_default_context()
-# 證交所憑證缺 Subject Key Identifier，Python 3.13+ 的嚴格模式會拒絕；仍驗證憑證鏈，只關嚴格檢查
-if hasattr(ssl, "VERIFY_X509_STRICT"):
-    _ctx.verify_flags &= ~ssl.VERIFY_X509_STRICT
-_last_call = {"t": 0.0}
-
-
-def get_json(url, retries=3):
-    """GET JSON，自動節流（官方網站對頻繁請求會擋）。"""
-    for i in range(retries):
-        wait = 2.0 - (time.time() - _last_call["t"])
-        if wait > 0:
-            time.sleep(wait)
-        _last_call["t"] = time.time()
-        try:
-            req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
-            with urllib.request.urlopen(req, timeout=40, context=_ctx) as r:
-                raw = r.read()
-            return json.loads(raw.decode("utf-8-sig"))
-        except Exception as e:  # noqa: BLE001
-            log(f"  [重試 {i + 1}/{retries}] {url} -> {e}")
-            time.sleep(5 * (i + 1))
-    raise RuntimeError(f"抓取失敗：{url}")
-
-
-def roc_to_date(s):
-    """'115/11/05'、'115.11.05'、'1151105' -> date"""
-    s = s.strip()
-    m = re.match(r"^(\d{2,3})[./](\d{1,2})[./](\d{1,2})$", s)
-    if m:
-        y, mo, d = (int(x) for x in m.groups())
-    else:
-        m = re.match(r"^(\d{3})(\d{2})(\d{2})$", s)
-        if not m:
-            raise ValueError(f"無法解析日期：{s}")
-        y, mo, d = (int(x) for x in m.groups())
-    return date(y + 1911, mo, d)
-
-
-def parse_period(s):
-    """'115/11/05～115/11/11' -> (date, date)"""
-    parts = re.split(r"[～~]", s.replace(" ", ""))
-    if len(parts) != 2:
-        return None, None
-    try:
-        return roc_to_date(parts[0]), roc_to_date(parts[1])
-    except ValueError:
-        return None, None
-
-
-def cn_to_int(s):
-    if s == "十":
-        return 10
-    if s.startswith("十"):
-        return 10 + CN_NUM[s[1]]
-    if "十" in s:
-        a, b = s.split("十")
-        return CN_NUM[a] * 10 + (CN_NUM[b] if b else 0)
-    return CN_NUM[s]
-
-
-def parse_clauses(text):
-    found = re.findall(r"第([一二三四五六七八九十]+)款", text)
-    out = []
-    for f in found:
-        try:
-            n = cn_to_int(f)
-        except KeyError:
-            continue
-        if n not in out:
-            out.append(n)
-    return sorted(out)
-
-
-def clean_text(s):
-    s = re.sub(r"<br\s*/?>", "\n", s or "", flags=re.I)
-    s = re.sub(r"<[^>]+>", "", s)
-    return s.strip()
-
-
-def is_stock_code(code):
-    """排除權證（6 碼）、可轉債（5 碼）等非 00 開頭的純數字代號，保留股票、ETF、TDR。"""
-    code = code.strip()
-    if not code:
-        return False
-    if re.fullmatch(r"\d{5,6}", code) and not code.startswith("00"):
-        return False
-    return bool(re.fullmatch(r"[0-9A-Z]{4,6}", code))
-
-
-def num(s):
-    try:
-        return float(str(s).replace(",", "").strip())
-    except (TypeError, ValueError):
-        return None
-
-
 # ---------------------------------------------------------------- 交易日曆
-def trading_days(now):
+def trading_days(now, months=6):
+    """本月往前 months 個月的交易日（6 個月約 120 天，足夠注意預測的 90 日視窗）。
+    過去月份快取在 cache/fmtqik/，當月每次重抓。"""
     days = set()
     y, m = now.year, now.month
-    for _ in range(4):  # 本月往前 4 個月，足夠 60 個營業日
-        url = f"https://www.twse.com.tw/rwd/zh/afterTrading/FMTQIK?date={y}{m:02d}01&response=json"
-        d = get_json(url)
+    for i in range(months):
+        p = ROOT / "cache" / "fmtqik" / f"{y}{m:02d}.json"
+        if i > 0 and p.exists():
+            d = json.loads(p.read_text("utf-8"))
+        else:
+            url = f"https://www.twse.com.tw/rwd/zh/afterTrading/FMTQIK?date={y}{m:02d}01&response=json"
+            d = get_json(url)
+            if i > 0 and d.get("data"):
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text(json.dumps(d, ensure_ascii=False), "utf-8")
         for row in d.get("data") or []:
             days.add(roc_to_date(row[0]))
         m -= 1
@@ -412,6 +310,17 @@ def main():
         stocks.append(a)
 
     stocks.sort(key=lambda s: (s["active"] is None, s["fastest"] or 99, -s["c3"], -s["c4"], s["code"]))
+
+    # 下個交易日注意預測（第 1~14 款觸發價／量）；失敗不影響主資料
+    try:
+        import predict
+        preds = predict.predict_all(stocks, notices, tdays, today=today)
+        for s in stocks:
+            s["predict"] = preds.get(s["code"])
+        log(f"  注意預測 {len(preds)} 檔")
+    except Exception as e:  # noqa: BLE001
+        log(f"  注意預測失敗：{e}")
+
     out = {
         "updated": now.isoformat(timespec="minutes"),
         "dataDate": data_date.isoformat(),

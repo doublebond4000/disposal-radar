@@ -17,13 +17,21 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
+      # 注意預測用的近 95 日歷史資料（行情、融資券、當沖、借券），第一次回補約 15 分鐘，之後每天只抓新的一天
+      - name: 還原歷史資料快取
+        uses: actions/cache@v4
+        with:
+          path: cache
+          key: hist-${{ github.run_id }}
+          restore-keys: hist-
 
       - name: 抓取並計算
         env:
