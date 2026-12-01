@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>注意處置雷達</title>
+<meta name="description" content="台股注意股、處置股風險追蹤：依證交所／櫃買中心公告，計算四項處置條件進度與最快處置天數。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23e5484d'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='white' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='2.5' fill='white'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#f6f7f9;--panel:#fff;--panel2:#f1f3f6;--line:#e3e6eb;--text:#1b1f24;--muted:#69727d;
+  --accent:#e5484d;--accent-soft:#fde8e8;--up:#d9363e;--down:#1a8f4e;
+  --lv0:#d7dbe0;--lv1:#f2c94c;--lv2:#f2994a;--lv3:#e5484d;
+  --ok:#2f9e6a;--shadow:0 1px 2px rgba(0,0,0,.05),0 2px 8px rgba(0,0,0,.04);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#111315;--panel:#1a1d21;--panel2:#22262b;--line:#2e3339;--text:#e8eaed;--muted:#959ca6;
+  --accent:#ff6369;--accent-soft:#3a1d20;--up:#ff6369;--down:#3dd68c;
+  --lv0:#3a4047;--ok:#3dd68c;--shadow:none;
+}}
+:root[data-theme="dark"]{
+  --bg:#111315;--panel:#1a1d21;--panel2:#22262b;--line:#2e3339;--text:#e8eaed;--muted:#959ca6;
+  --accent:#ff6369;--accent-soft:#3a1d20;--up:#ff6369;--down:#3dd68c;
+  --lv0:#3a4047;--ok:#3dd68c;--shadow:none;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","Microsoft JhengHei",sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+button{font:inherit;color:inherit}
+.wrap{max-width:1120px;margin:0 auto;padding:0 16px}
+header.top{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+header.top .wrap{display:flex;align-items:center;gap:12px;height:56px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:17px;text-decoration:none;white-space:nowrap}
+.brand svg{width:22px;height:22px}
+.meta{margin-left:auto;color:var(--muted);font-size:12.5px;text-align:right;line-height:1.3}
+.iconbtn{border:1px solid var(--line);background:var(--panel);border-radius:8px;width:34px;height:34px;display:grid;place-items:center;cursor:pointer;flex:none}
+.iconbtn svg{width:17px;height:17px}
+
+.tabs{display:flex;gap:4px;margin:18px 0 12px;border-bottom:1px solid var(--line)}
+.tab{background:none;border:0;padding:10px 14px;cursor:pointer;color:var(--muted);font-weight:600;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tab[aria-selected="true"]{color:var(--text);border-color:var(--accent)}
+.tab .n{font-weight:500;font-size:12px;background:var(--panel2);border-radius:99px;padding:1px 7px;margin-left:4px}
+
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.seg{display:inline-flex;background:var(--panel2);border-radius:9px;padding:3px}
+.seg button{border:0;background:none;padding:5px 11px;border-radius:7px;cursor:pointer;color:var(--muted);font-size:13.5px}
+.seg button[aria-pressed="true"]{background:var(--panel);color:var(--text);box-shadow:var(--shadow);font-weight:600}
+select,input[type=search]{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:7px 10px;color:var(--text);font:inherit;font-size:13.5px}
+input[type=search]{flex:1;min-width:150px}
+
+.summary{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.sumcard{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-width:104px;cursor:pointer;text-align:left}
+.sumcard[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.sumcard b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.sumcard span{font-size:12px;color:var(--muted)}
+
+.list{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:var(--shadow)}
+.row{display:grid;grid-template-columns:minmax(140px,1.4fr) 92px 96px repeat(4,minmax(62px,.7fr)) 74px;gap:10px;align-items:center;padding:10px 14px;border-top:1px solid var(--line);text-decoration:none;cursor:pointer}
+.row:first-child{border-top:0}
+.row:hover,.row:focus-visible{background:var(--panel2);outline:none}
+.row.head{cursor:default;background:var(--panel2);font-size:12px;color:var(--muted);font-weight:600;padding-top:8px;padding-bottom:8px}
+.row.head:hover{background:var(--panel2)}
+.name{display:flex;flex-direction:column;min-width:0}
+.name .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.name .c{font-size:12px;color:var(--muted);display:flex;gap:6px;align-items:center}
+.tag{font-size:11px;border-radius:5px;padding:0 5px;background:var(--panel2);color:var(--muted);white-space:nowrap}
+.tag.again{background:var(--accent-soft);color:var(--accent)}
+.tag.active{background:var(--accent);color:#fff}
+.num{font-variant-numeric:tabular-nums;text-align:right}
+.price{font-weight:600}
+.up{color:var(--up)}.down{color:var(--down)}
+.fast{display:flex;align-items:baseline;justify-content:center;gap:2px;font-variant-numeric:tabular-nums}
+.fast b{font-size:20px}
+.fast.f1 b{color:var(--lv3)}.fast.f2 b{color:var(--lv2)}
+.fast small{font-size:11px;color:var(--muted)}
+.prog{display:flex;flex-direction:column;gap:3px;font-size:12px;font-variant-numeric:tabular-nums}
+.prog .lbl{display:none;color:var(--muted)}
+.bar{height:6px;border-radius:99px;background:var(--lv0);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px}
+.l1 i{background:var(--lv1)}.l2 i{background:var(--lv2)}.l3 i{background:var(--lv3)}
+.empty{padding:40px;text-align:center;color:var(--muted)}
+
+@media (max-width:760px){
+  .row.head{display:none}
+  .row{grid-template-columns:1fr auto auto;grid-template-areas:"name price fast" "p p p";row-gap:8px}
+  .row .name{grid-area:name}
+  .row .pc{grid-area:price;text-align:right}
+  .row .fastc{grid-area:fast}
+  .row .pgrid{grid-area:p;display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  .row .vol{display:none}
+  .prog .lbl{display:inline}
+}
+@media (min-width:761px){
+  .row .pgrid{display:contents}
+  .row .pc{display:contents}
+}
+
+/* 詳細頁 */
+.back{display:inline-flex;align-items:center;gap:4px;margin:16px 0 10px;color:var(--muted);text-decoration:none;font-size:14px;cursor:pointer;background:none;border:0;padding:0}
+.hero{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;display:flex;flex-wrap:wrap;gap:14px;align-items:center;box-shadow:var(--shadow)}
+.hero h1{margin:0;font-size:24px;line-height:1.2}
+.hero .sub{color:var(--muted);font-size:13px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px}
+.hero .px{margin-left:auto;text-align:right}
+.hero .px b{font-size:26px;font-variant-numeric:tabular-nums;display:block;line-height:1.1}
+.verdict{flex-basis:100%;border-radius:10px;padding:10px 12px;background:var(--panel2);font-size:14px}
+.verdict.hot{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.nav-hint{font-size:12px;color:var(--muted);margin:6px 2px 0}
+h2{font-size:16px;margin:24px 0 10px;display:flex;align-items:baseline;gap:8px}
+h2 small{font-weight:400;color:var(--muted);font-size:12.5px}
+.conds{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.cond{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.cond .k{font-size:12px;color:var(--muted);display:flex;justify-content:space-between}
+.cond .st{font-weight:600}
+.cond .st.s0{color:var(--ok)}.cond .st.s1{color:#b8860b}.cond .st.s2{color:var(--lv2)}.cond .st.s3{color:var(--lv3)}
+.cond h3{margin:4px 0 2px;font-size:15px}
+.cond p{margin:0 0 10px;font-size:12.5px;color:var(--muted)}
+.cond .bar{height:8px}
+.cond .cnt{display:flex;justify-content:space-between;margin-top:6px;font-size:13px;font-variant-numeric:tabular-nums}
+.timeline{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;overflow-x:auto}
+.tl{display:grid;grid-template-columns:repeat(30,minmax(18px,1fr));gap:3px;min-width:560px}
+.tl div{height:26px;border-radius:4px;background:var(--lv0);position:relative}
+.tl div.a{background:var(--lv2)}.tl div.b{background:var(--lv3)}
+.tl div.r{opacity:.35}
+.tl div.w10{box-shadow:inset 0 -3px 0 color-mix(in srgb,var(--text) 35%,transparent)}
+.tl-x{display:grid;grid-template-columns:repeat(30,minmax(18px,1fr));gap:3px;min-width:560px;font-size:10px;color:var(--muted);margin-top:4px;text-align:center}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--muted);margin-top:10px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:-1px;margin-right:4px}
+.recs{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.rec{padding:10px 14px;border-top:1px solid var(--line);display:grid;grid-template-columns:96px 1fr;gap:10px;font-size:13.5px}
+.rec:first-child{border-top:0}
+.rec .d{font-variant-numeric:tabular-nums;font-weight:600}
+.rec .d small{display:block;font-weight:400;color:var(--muted);font-size:11.5px}
+.rec .tx{white-space:pre-line;word-break:break-word}
+.rec.dim{opacity:.6}
+.cl{display:inline-block;font-size:11px;border-radius:5px;padding:0 5px;margin:0 4px 4px 0;background:var(--panel2);color:var(--muted);font-weight:600}
+.cl.k1{background:var(--lv3);color:#fff}.cl.k18{background:var(--lv2);color:#fff}
+details.more>summary{cursor:pointer;padding:10px 14px;color:var(--muted);font-size:13px;border-top:1px solid var(--line);list-style:none}
+details.more>summary::-webkit-details-marker{display:none}
+details.more>summary::before{content:"▸ "}
+details.more[open]>summary::before{content:"▾ "}
+.links{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.links a{font-size:13px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;text-decoration:none;background:var(--panel)}
+.links a:hover{border-color:var(--accent)}
+
+footer{color:var(--muted);font-size:12.5px;margin:36px 0 28px;line-height:1.7}
+footer details{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:14px;color:var(--text)}
+footer summary{cursor:pointer;font-weight:600}
+footer ol,footer ul{margin:8px 0;padding-left:20px}
+.err{background:var(--accent-soft);color:var(--accent);padding:14px;border-radius:10px;margin:20px 0}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="#/"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="var(--accent)"/><circle cx="16" cy="16" r="8" fill="none" stroke="#fff" stroke-width="3"/><circle cx="16" cy="16" r="2.5" fill="#fff"/></svg>注意處置雷達</a>
+  <div class="meta" id="meta">載入中…</div>
+  <button class="iconbtn" id="theme" title="切換深色／淺色" aria-label="切換深色／淺色"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+</div></header>
+
+<main class="wrap" id="app"></main>
+
+<div class="wrap"><footer>
+  <details>
+    <summary>計算方式說明</summary>
+    <ul>
+      <li>資料來源：證交所、櫃買中心每日公布的「注意有價證券」與「處置有價證券」公告，每個交易日晚間自動更新。</li>
+      <li>只有<b>第 1~8 款</b>計入處置條件；第 9~14 款（量大、週轉率、價差、借券、當沖、其他）僅提醒、不計入。</li>
+      <li>最近一次處置<b>公布日（含）以前</b>的注意紀錄，不計入下一次處置條件。</li>
+      <li>四項處置條件（符合任一即可能處置）：
+        <ol>
+          <li>連續 3 個營業日達第一款（累積漲跌幅異常）</li>
+          <li>連續 5 個營業日達第 1~8 款</li>
+          <li>最近 10 個營業日內有 6 日達第 1~8 款</li>
+          <li>最近 30 個營業日內有 12 日達第 1~8 款</li>
+        </ol></li>
+      <li>列表上的「10日 x/6」「30日 x/12」是<b>帶進下一個交易日的進度</b>：下一交易日判定時，10 日視窗＝最近 9 天＋下一天，所以只數最近 9（或 29）天。</li>
+      <li><b>最快 N 日</b>：假設從下一個交易日起每天都被公布注意，模擬視窗滑動（舊紀錄會滑出），算出最早哪一天會符合任一條件。</li>
+      <li><b>首次／再次</b>：最近 30 個營業日內曾公布處置者，下次為「再次處置」（所有投資人全額預收）。</li>
+      <li><b>處置 5／7 日</b>：計算基數期間曾因第十三款（當沖比率過高）公布注意者，處置期間為 7 個營業日，否則 5 個營業日。</li>
+    </ul>
+  </details>
+  本站資料僅供參考，不構成投資建議；實際處置以證交所、櫃買中心公告為準。<br>
+  官方查詢：<a href="https://www.twse.com.tw/zh/announcement/notice.html" target="_blank" rel="noopener">證交所注意股</a> ·
+  <a href="https://www.twse.com.tw/zh/announcement/punish.html" target="_blank" rel="noopener">證交所處置股</a> ·
+  <a href="https://www.tpex.org.tw/zh-tw/announce/market/attention.html" target="_blank" rel="noopener">櫃買注意股</a> ·
+  <a href="https://www.tpex.org.tw/zh-tw/announce/market/disposal.html" target="_blank" rel="noopener">櫃買處置股</a>
+</footer></div>
+
+<script>
+(() => {
+const $ = (s, el = document) => el.querySelector(s);
+const app = $('#app');
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('dr.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('dr.' + k, JSON.stringify(v)); } catch {} },
+};
+
+/* ---------- 主題 ---------- */
+const applyTheme = t => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; };
+applyTheme(store.get('theme', null));
+$('#theme').onclick = () => {
+  const dark = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() === '#111315';
+  const t = dark ? 'light' : 'dark'; applyTheme(t); store.set('theme', t);
+};
+
+/* ---------- 狀態 ---------- */
+let DATA = null, VIEW = [];
+const st = Object.assign({ tab: 'risk', kind: 'all', market: 'all', sort: 'default', q: '', fast: 0 }, store.get('filters', {}));
+st.q = '';
+const save = () => store.set('filters', { tab: st.tab, kind: st.kind, market: st.market, sort: st.sort });
+
+/* ---------- 格式 ---------- */
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const md = iso => { const [, m, d] = iso.split('-'); return `${+m}/${+d}`; };
+const WD = '日一二三四五六';
+const mdw = iso => `${md(iso)} (${WD[new Date(iso + 'T00:00:00').getDay()]})`;
+const fmtPx = p => p == null ? '--' : (p >= 1000 ? p.toFixed(0) : p >= 100 ? p.toFixed(1) : p.toFixed(2));
+const fmtChg = s => {
+  if (s.change == null) return '<span class="muted">--</span>';
+  const c = s.change > 0 ? 'up' : s.change < 0 ? 'down' : '';
+  const sign = s.change > 0 ? '+' : '';
+  return `<span class="${c}">${sign}${s.change.toFixed(2)} (${sign}${(s.changePct ?? 0).toFixed(2)}%)</span>`;
+};
+const fmtVol = v => v == null ? '--' : v >= 10000 ? (v / 10000).toFixed(1) + '萬' : v.toLocaleString() + '張';
+const level = r => r >= 1 ? 3 : r >= .66 ? 3 : r >= .5 ? 2 : r > 0 ? 1 : 0;
+const MKT = { TWSE: '上市', TPEx: '上櫃' };
+const COND = [
+  { k: 'c1', need: 3, short: '連3日', title: '連續 3 日達第一款', desc: '連續 3 個營業日達第一款（累積漲跌幅異常）' },
+  { k: 'c2', need: 5, short: '連5日', title: '連續 5 日達注意標準', desc: '連續 5 個營業日達第 1~8 款任一' },
+  { k: 'c3', need: 6, short: '10日', title: '近 10 日內有 6 日達注意', desc: '最近 10 個營業日內有 6 日達第 1~8 款' },
+  { k: 'c4', need: 12, short: '30日', title: '近 30 日內有 12 日達注意', desc: '最近 30 個營業日內有 12 日達第 1~8 款' },
+];
+// 估算剩餘營業日（不含國定假日）
+const bizDaysAfter = (fromIso, toIso) => {
+  let n = 0; const d = new Date(fromIso + 'T00:00:00'); const end = new Date(toIso + 'T00:00:00');
+  while (d < end) { d.setDate(d.getDate() + 1); const w = d.getDay(); if (w && w < 6) n++; }
+  return n;
+};
+
+/* ---------- 篩選 ---------- */
+function filtered() {
+  if (!DATA) return [];
+  const q = st.q.trim().toLowerCase();
+  let a = DATA.stocks.filter(s => st.tab === 'active' ? s.active : !s.active);
+  if (st.market !== 'all') a = a.filter(s => s.market === st.market);
+  if (st.kind !== 'all') a = a.filter(s => s.nextType === st.kind);
+  if (st.tab === 'risk' && st.fast) a = a.filter(s => s.fastest === st.fast);
+  if (q) a = a.filter(s => s.code.toLowerCase().includes(q) || s.name.toLowerCase().includes(q));
+  const by = {
+    'code-asc': (x, y) => x.code.localeCompare(y.code),
+    'pct-desc': (x, y) => (y.changePct ?? -99) - (x.changePct ?? -99),
+    'pct-asc': (x, y) => (x.changePct ?? 99) - (y.changePct ?? 99),
+    'vol-desc': (x, y) => (y.volume ?? 0) - (x.volume ?? 0),
+    'c4-desc': (x, y) => y.c4 - x.c4 || y.c3 - x.c3,
+    default: st.tab === 'active'
+      ? (x, y) => x.active.end.localeCompare(y.active.end) || x.code.localeCompare(y.code)
+      : (x, y) => (x.fastest ?? 99) - (y.fastest ?? 99) || (y.c3 / 6 + y.c4 / 12) - (x.c3 / 6 + x.c4 / 12) || x.code.localeCompare(y.code),
+  };
+  return a.sort(by[st.sort] || by.default);
+}
+
+/* ---------- 列表頁 ---------- */
+const seg = (name, opts, cur) => `<div class="seg" role="group">${opts.map(([v, l]) =>
+  `<button data-f="${name}" data-v="${v}" aria-pressed="${cur === v}">${l}</button>`).join('')}</div>`;
+
+function progCell(s, c) {
+  const v = s[c.k], r = Math.min(v / c.need, 1);
+  return `<div class="prog" title="${c.desc}"><span><span class="lbl">${c.short} </span>${v}/${c.need}</span><div class="bar l${level(r)}"><i style="width:${r * 100}%"></i></div></div>`;
+}
+
+function renderList() {
+  const all = DATA.stocks;
+  const nRisk = all.filter(s => !s.active).length, nAct = all.filter(s => s.active).length;
+  VIEW = filtered();
+  const counts = [1, 2, 3].map(d => all.filter(s => !s.active && s.fastest === d && (st.market === 'all' || s.market === st.market)).length);
+  app.innerHTML = `
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" data-tab="risk" aria-selected="${st.tab === 'risk'}">風險股<span class="n">${nRisk}</span></button>
+    <button class="tab" role="tab" data-tab="active" aria-selected="${st.tab === 'active'}">處置中<span class="n">${nAct}</span></button>
+  </div>
+  ${st.tab === 'risk' ? `<div class="summary">${counts.map((n, i) =>
+    `<button class="sumcard" data-fast="${i + 1}" aria-pressed="${st.fast === i + 1}"><b>${n}</b><span>最快 ${i + 1} 日可能處置</span></button>`).join('')}</div>` : ''}
+  <div class="filters">
+    ${st.tab === 'risk' ? seg('kind', [['all', '全部'], ['首次', '首次'], ['再次', '再次']], st.kind) : ''}
+    ${seg('market', [['all', '全部'], ['TWSE', '上市'], ['TPEx', '上櫃']], st.market)}
+    <select id="sort" aria-label="排序">
+      ${[['default', st.tab === 'active' ? '出關日（近→遠）' : '預設（最快處置）'], ['c4-desc', '30日進度（高→低）'], ['pct-desc', '漲跌幅（高→低）'], ['pct-asc', '漲跌幅（低→高）'], ['vol-desc', '成交量（高→低）'], ['code-asc', '股號（小→大）']]
+        .map(([v, l]) => `<option value="${v}" ${st.sort === v ? 'selected' : ''}>${l}</option>`).join('')}
+    </select>
+    <input type="search" id="q" placeholder="搜尋股號或名稱…" value="${esc(st.q)}">
+  </div>
+  <div class="list" id="list">${listRows()}</div>`;
+  bindList();
+}
+
+function listRows() {
+  if (!VIEW.length) return `<div class="empty">沒有符合條件的股票</div>`;
+  const head = st.tab === 'active'
+    ? `<div class="row head"><div>股票</div><div class="num">收盤</div><div class="num">漲跌</div><div>處置期間</div><div>處置別</div><div>剩餘</div><div>處置原因</div><div class="num">成交量</div></div>`
+    : `<div class="row head"><div>股票</div><div class="num">收盤</div><div class="num">漲跌</div>${COND.map(c => `<div title="${c.desc}">${c.short}</div>`).join('')}<div style="text-align:center">最快</div></div>`;
+  return head + VIEW.map(s => {
+    const name = `<div class="name"><span class="t">${esc(s.code)} ${esc(s.name)}</span><span class="c">${MKT[s.market]}${s.active ? `<span class="tag active">${s.active.upcoming ? '即將處置' : '處置中'}</span>` : s.nextType === '再次' ? '<span class="tag again">再次</span>' : ''}${!s.active && s.nextPeriod === 7 ? '<span class="tag" title="計算期間曾因當沖第十三款公布注意，處置期間 7 日">7日</span>' : ''}</span></div>`;
+    const pc = `<div class="pc"><div class="num price">${fmtPx(s.price)}</div><div class="num" style="font-size:12.5px">${fmtChg(s)}</div></div>`;
+    if (st.tab === 'active') {
+      const a = s.active, left = bizDaysAfter(DATA.dataDate, a.end);
+      return `<a class="row" href="#/${s.code}">${name}${pc}<div class="pgrid">
+        <div style="font-size:13px">${md(a.start)}～${md(a.end)}</div>
+        <div><span class="tag ${/二|三|四|再/.test(a.type) ? 'again' : ''}">${esc(a.type || '處置')}</span></div>
+        <div style="font-size:13px">${a.upcoming ? '尚未開始' : `約 ${left} 日`}</div>
+        <div style="font-size:12.5px;color:var(--muted)">${esc(a.reason)}</div></div>
+        <div class="num vol" style="font-size:13px">${fmtVol(s.volume)}</div></a>`;
+    }
+    const f = s.fastest;
+    return `<a class="row" href="#/${s.code}">${name}${pc}<div class="pgrid">${COND.map(c => progCell(s, c)).join('')}</div>
+      <div class="fastc"><div class="fast f${f}"><b>${f ?? '-'}</b><small>日</small></div></div></a>`;
+  }).join('');
+}
+
+function bindList() {
+  app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { st.tab = b.dataset.tab; st.sort = 'default'; st.fast = 0; save(); renderList(); });
+  app.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { st[b.dataset.f] = b.dataset.v; save(); renderList(); });
+  app.querySelectorAll('[data-fast]').forEach(b => b.onclick = () => { const v = +b.dataset.fast; st.fast = st.fast === v ? 0 : v; renderList(); });
+  $('#sort').onchange = e => { st.sort = e.target.value; save(); renderList(); };
+  const q = $('#q');
+  q.oninput = () => { st.q = q.value; VIEW = filtered(); $('#list').innerHTML = listRows(); };
+}
+
+/* ---------- 詳細頁 ---------- */
+const condState = (v, need) => {
+  if (v >= need) return ['已達標', 3];
+  if (need - v === 1) return ['差 1 日', 3];
+  const r = v / need;
+  return r >= .5 ? ['接近', 2] : v > 0 ? ['有進度', 1] : ['安全', 0];
+};
+const clauseTag = n => `<span class="cl ${n === 1 ? 'k1' : n <= 8 ? 'k18' : ''}">第${n}款</span>`;
+const STATUS = { counted: '計入', reset: '處置前，不計入', clause: '第9~14款，不計入', expired: '明日滑出視窗' };
+
+function renderDetail(code) {
+  const s = DATA.stocks.find(x => x.code === code);
+  if (!s) { app.innerHTML = `<button class="back" onclick="history.back()">‹ 返回</button><div class="empty">找不到 ${esc(code)}（近 30 個營業日沒有注意或處置紀錄）</div>`; return; }
+  if (!VIEW.length) VIEW = filtered();
+  const idx = VIEW.findIndex(x => x.code === code);
+  let verdict;
+  if (s.active) {
+    const a = s.active;
+    verdict = `<div class="verdict hot">${a.upcoming ? '即將處置' : '處置中'}：${md(a.start)}～${md(a.end)}　${esc(a.type)}（${esc(a.reason)}）${a.upcoming ? '' : `，剩約 ${bizDaysAfter(DATA.dataDate, a.end)} 個營業日`}</div>`;
+  } else {
+    const hot = s.fastest === 1;
+    verdict = `<div class="verdict ${hot ? 'hot' : ''}">最快 <b>${s.fastest}</b> 個交易日後可能進入${s.nextType}處置（${s.nextPeriod} 個營業日${s.nextType === '再次' ? '，所有投資人全額預收' : '，大額委託預收'}）${hot ? '——下一個交易日若再被公布注意即可能處置' : ''}</div>`;
+  }
+  const td = DATA.tradingDays.slice(-30);
+  const resetIdx = s.resetDate ? td.findIndex(d => d > s.resetDate) : 0;
+  const counted = s.notices.filter(n => n.status === 'counted' || n.status === 'expired');
+  const others = s.notices.filter(n => !(n.status === 'counted' || n.status === 'expired'));
+  const recRow = n => `<div class="rec ${n.status === 'counted' ? '' : 'dim'}"><div class="d">${mdw(n.date)}<small>${STATUS[n.status]}</small></div><div>${n.clauses.map(clauseTag).join('')}<div class="tx">${esc(n.text)}</div></div></div>`;
+  const qd = d => d.replaceAll('-', '');
+  const td0 = DATA.tradingDays[0];
+  const officialNotice = s.market === 'TWSE'
+    ? `https://www.twse.com.tw/zh/announcement/notice.html?querytype=2&stockNo=${s.code}&startDate=${qd(td0)}&endDate=${qd(DATA.dataDate)}`
+    : `https://www.tpex.org.tw/zh-tw/announce/market/attention.html`;
+  const officialPunish = s.market === 'TWSE'
+    ? `https://www.twse.com.tw/zh/announcement/punish.html` : `https://www.tpex.org.tw/zh-tw/announce/market/disposal.html`;
+
+  app.innerHTML = `
+  <button class="back" id="back">‹ 返回列表</button>
+  <div class="hero">
+    <div><h1>${esc(s.code)} ${esc(s.name)}</h1>
+      <div class="sub"><span class="tag">${MKT[s.market]}</span>${s.nextType === '再次' && !s.active ? '<span class="tag again">30 日內曾處置</span>' : ''}<span>資料日 ${mdw(DATA.dataDate)}</span></div></div>
+    <div class="px"><b>${fmtPx(s.price)}</b>${fmtChg(s)}<div style="font-size:12px;color:var(--muted)">成交量 ${fmtVol(s.volume)}</div></div>
+    ${verdict}
+  </div>
+  ${idx >= 0 ? `<div class="nav-hint">第 ${idx + 1} / ${VIEW.length} 檔　·　↑↓ 切換上下一檔　·　Esc 或右鍵返回</div>` : ''}
+
+  <h2>處置條件分析 <small>符合任一條件即可能處置（需等待公告）</small></h2>
+  <div class="conds">${COND.map((c, i) => {
+    const v = s[c.k], [lbl, lv] = condState(v, c.need), r = Math.min(v / c.need, 1);
+    return `<div class="cond"><div class="k"><span>條件 ${i + 1}</span><span class="st s${lv}">${lbl}</span></div>
+      <h3>${c.title}</h3><p>${c.desc}</p>
+      <div class="bar l${level(r)}"><i style="width:${r * 100}%"></i></div>
+      <div class="cnt"><span>${v} / ${c.need} 日</span><span style="color:var(--muted)">${v >= c.need ? '已達標' : `還需 ${c.need - v} 日`}</span></div></div>`;
+  }).join('')}</div>
+
+  <h2>近 30 個交易日注意分布 <small>每格一個交易日，最右為資料日</small></h2>
+  <div class="timeline">
+    <div class="tl">${td.map((d, i) => { const v = s.days30[i] || 0;
+      return `<div class="${v === 2 ? 'b' : v === 1 ? 'a' : ''} ${i < resetIdx ? 'r' : ''} ${i >= 21 ? 'w10' : ''}" title="${mdw(d)}${v === 2 ? '：第一款' : v === 1 ? '：第1~8款' : ''}${i < resetIdx ? '（處置前，不計入）' : ''}"></div>`; }).join('')}</div>
+    <div class="tl-x">${td.map((d, i) => `<span>${i % 5 === 4 || i === 29 ? md(d) : ''}</span>`).join('')}</div>
+    <div class="legend"><span><i style="background:var(--lv3)"></i>含第一款</span><span><i style="background:var(--lv2)"></i>第 2~8 款</span><span><i style="background:var(--lv0)"></i>無計入注意</span><span><i style="background:var(--lv0);box-shadow:inset 0 -3px 0 var(--muted)"></i>帶進明日 10 日視窗</span>${s.resetDate ? `<span>淡色＝${md(s.resetDate)} 處置公布前，不計入</span>` : ''}</div>
+  </div>
+
+  <h2>近期注意紀錄 <small>最近 30 個交易日，計入 ${counted.filter(n => n.status === 'counted').length} 筆</small></h2>
+  <div class="recs">${counted.length ? counted.map(recRow).join('') : '<div class="empty" style="padding:18px">無計入處置條件的注意紀錄</div>'}
+    ${others.length ? `<details class="more"><summary>不計入下次處置條件的注意公告（${others.length}）</summary>${others.map(recRow).join('')}</details>` : ''}
+  </div>
+
+  <h2>近期處置紀錄 <small>最近 60 個交易日</small></h2>
+  <div class="recs">${s.dispositions.length ? s.dispositions.map(d => `<div class="rec"><div class="d">${md(d.start)}～${md(d.end)}<small>公布 ${md(d.announce)}</small></div><div><span class="tag ${/二|三|四|再/.test(d.type) ? 'again' : ''}">${esc(d.type || '處置')}</span> ${esc(d.reason)}</div></div>`).join('') : '<div class="empty" style="padding:18px">近 60 個交易日無處置紀錄</div>'}</div>
+  <div class="links"><a href="${officialNotice}" target="_blank" rel="noopener">官方注意股查詢 ↗</a><a href="${officialPunish}" target="_blank" rel="noopener">官方處置股查詢 ↗</a></div>`;
+  $('#back').onclick = goBack;
+  window.scrollTo(0, 0);
+}
+
+/* ---------- 路由與快捷鍵 ---------- */
+const goBack = () => { location.hash = '#/'; };
+function route() {
+  if (!DATA) return;
+  const m = location.hash.match(/^#\/([0-9A-Za-z]+)$/);
+  if (m) renderDetail(m[1].toUpperCase()); else { renderList(); }
+}
+window.addEventListener('hashchange', route);
+document.addEventListener('keydown', e => {
+  const m = location.hash.match(/^#\/([0-9A-Za-z]+)$/);
+  if (!m || e.target.matches('input,select,textarea')) return;
+  if (e.key === 'Escape') { goBack(); return; }
+  if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+    const i = VIEW.findIndex(x => x.code === m[1].toUpperCase());
+    const j = i + (e.key === 'ArrowDown' ? 1 : -1);
+    if (i >= 0 && j >= 0 && j < VIEW.length) { e.preventDefault(); location.hash = '#/' + VIEW[j].code; }
+  }
+});
+document.addEventListener('contextmenu', e => {
+  if (/^#\/[0-9A-Za-z]+$/.test(location.hash) && !e.target.closest('a,.tx')) { e.preventDefault(); goBack(); }
+});
+
+/* ---------- 載入 ---------- */
+fetch('data/risk.json?t=' + Date.now()).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
+  DATA = d;
+  const up = new Date(d.updated);
+  $('#meta').innerHTML = `資料日 ${mdw(d.dataDate)}<br>更新 ${up.toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })}`;
+  route();
+}).catch(err => {
+  $('#meta').textContent = '';
+  app.innerHTML = `<div class="err">資料載入失敗（${esc(err.message)}）。若是直接雙擊開啟檔案，請改用網址開啟或本機伺服器。</div>`;
+});
+})();
+</script>
+</body>
+</html>
