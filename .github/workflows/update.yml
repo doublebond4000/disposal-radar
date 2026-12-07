@@ -2,9 +2,13 @@ name: 更新注意處置資料
 
 on:
   schedule:
-    # 台北時間 週一~五 19:30、21:30（UTC+8）；GitHub 排程可能延遲數分鐘到數十分鐘
-    - cron: "30 11 * * 1-5"
-    - cron: "30 13 * * 1-5"
+    # GitHub 排程常延遲數小時甚至整次不跑（2026-12 實測：晚 2~20 小時、12/5 兩次都沒觸發），
+    # 所以晚間排多個備援時間；當晚資料已完整（21:30 後更新過）時，後面的會在「檢查」步驟直接跳過。
+    # 台北時間 18:37～23:37 每小時、22:07、23:07，以及隔天早上 07:07、08:07 補跑（UTC+8）
+    - cron: "37 10-15 * * 1-5"
+    - cron: "7 14-15 * * 1-5"
+    - cron: "7 23 * * 1-5"
+    - cron: "7 0 * * 2-6"
   workflow_dispatch:
 
 permissions:
@@ -21,12 +25,40 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # 當晚已有 21:30 以後的完整資料（含融資券、借券、當沖）就跳過；手動執行一律更新
+      - name: 檢查是否已更新
+        id: check
+        run: |
+          python - <<'PY'
+          import json, os
+          from datetime import datetime, timedelta, timezone
+          tpe = timezone(timedelta(hours=8))
+          now = datetime.now(tpe)
+          day = now.date() if now.hour >= 12 else now.date() - timedelta(days=1)   # 這一輪對應的交易日晚上
+          done_at = datetime(day.year, day.month, day.day, 21, 30, tzinfo=tpe)
+          skip = False
+          if os.environ.get("EVENT") != "workflow_dispatch":
+              try:
+                  upd = datetime.fromisoformat(json.load(open("data/risk.json", encoding="utf-8"))["updated"])
+                  skip = upd >= done_at
+                  print(f"上次更新 {upd}，本輪門檻 {done_at}")
+              except Exception as e:
+                  print("讀取舊資料失敗，照常更新：", e)
+          print("跳過" if skip else "執行更新")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write(f"skip={'true' if skip else 'false'}\n")
+          PY
+        env:
+          EVENT: ${{ github.event_name }}
+
       - uses: actions/setup-python@v5
+        if: steps.check.outputs.skip != 'true'
         with:
           python-version: "3.12"
 
       # 注意預測用的近 95 日歷史資料（行情、融資券、當沖、借券），第一次回補約 15 分鐘，之後每天只抓新的一天
       - name: 還原歷史資料快取
+        if: steps.check.outputs.skip != 'true'
         uses: actions/cache@v4
         with:
           path: cache
@@ -34,11 +66,13 @@ jobs:
           restore-keys: hist-
 
       - name: 抓取並計算
+        if: steps.check.outputs.skip != 'true'
         env:
           PYTHONIOENCODING: utf-8
         run: python scripts/fetch_data.py
 
       - name: 提交更新
+        if: steps.check.outputs.skip != 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -47,5 +81,6 @@ jobs:
             echo "資料無變動"
           else
             git commit -m "data: $(TZ=Asia/Taipei date '+%Y-%m-%d %H:%M') 自動更新"
+            git pull --rebase
             git push
           fi

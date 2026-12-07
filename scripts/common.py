@@ -29,8 +29,8 @@ if hasattr(ssl, "VERIFY_X509_STRICT"):
 _last_call = {"t": 0.0}
 
 
-def get_json(url, retries=3):
-    """GET JSON，自動節流（官方網站對頻繁請求會擋）。"""
+def get_json(url, retries=5):
+    """GET JSON，自動節流（官方網站對頻繁請求會擋）。失敗等待 5、10、20、40 秒再試（12/2 曾連 3 次失敗導致整次更新中斷）。"""
     for i in range(retries):
         wait = 2.0 - (time.time() - _last_call["t"])
         if wait > 0:
@@ -43,7 +43,8 @@ def get_json(url, retries=3):
             return json.loads(raw.decode("utf-8-sig"))
         except Exception as e:  # noqa: BLE001
             log(f"  [重試 {i + 1}/{retries}] {url} -> {e}")
-            time.sleep(5 * (i + 1))
+            if i < retries - 1:
+                time.sleep(5 * 2 ** i)
     raise RuntimeError(f"抓取失敗：{url}")
 
 
