@@ -55,7 +55,7 @@ scripts/fetch_data.py    抓官方資料＋處置條件計算（只用 Python �
 scripts/predict.py       下個交易日注意預測＋回測
 scripts/common.py        共用抓取工具
 cache/                   歷史資料快取（不進 git；Actions 用 actions/cache 保存）
-.github/workflows/update.yml  週一~五 台北 19:30、21:30 自動執行
+.github/workflows/update.yml  週一~五 台北 18:37 起每小時執行，21:30 後資料完整即跳過；隔天早上 07:07、08:07 補跑
 ```
 
 本機手動更新：

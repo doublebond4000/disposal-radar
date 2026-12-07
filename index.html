@@ -310,7 +310,7 @@ footer ol,footer ul{margin:8px 0;padding-left:20px}
   <details>
     <summary>計算方式說明</summary>
     <ul>
-      <li>資料來源：證交所、櫃買中心每日公布的「注意有價證券」與「處置有價證券」公告及收盤行情，週一～五晚間 19:30、21:30 由 GitHub 雲端自動更新。</li>
+      <li>資料來源：證交所、櫃買中心每日公布的「注意有價證券」與「處置有價證券」公告及收盤行情，週一～五晚間 18:37 起每小時由 GitHub 雲端自動更新（21:30 後資料完整即停；GitHub 排程常延遲，最晚隔天早上 8 點前補跑）。</li>
       <li>只有<b>第 1~8 款</b>計入處置條件；第 9~14 款（量大、週轉率、價差、借券、當沖、其他）不計入，本站不顯示。</li>
       <li>最近一次處置<b>公布日（含）以前</b>的注意紀錄，不計入下一次處置條件。</li>
       <li>四項處置條件（符合任一即可能處置）：
@@ -405,16 +405,15 @@ const bizDaysAfter = (fromIso, toIso) => {
 };
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const nextBizDay = s => { const d = new Date(s + 'T00:00:00'); do d.setDate(d.getDate() + 1); while (!d.getDay() || d.getDay() === 6); return iso(d); };
-// 下次自動更新（台北時間 週一～五 19:30、21:30）
+// 下次自動更新（台北時間 週一～五 18:37 起）
 function nextUpdate() {
   const now = new Date(Date.now() + (new Date().getTimezoneOffset() + 480) * 60000);
   for (let i = 0; i < 8; i++) {
     const d = new Date(now); d.setDate(now.getDate() + i);
     if (!d.getDay() || d.getDay() === 6) continue;
-    for (const h of [19, 21]) {
-      const x = new Date(d); x.setHours(h, 30, 0, 0);
-      if (x > now) return `${i === 0 ? '今晚' : i === 1 ? '明晚' : `${x.getMonth() + 1}/${x.getDate()}（${WD[x.getDay()]}）`} ${h}:30`;
-    }
+    // 排程：18:37 起每小時、21:30 後資料完整即停（GitHub 排程常延遲，實際時間可能較晚）
+    const x = new Date(d); x.setHours(23, 40, 0, 0);
+    if (x > now) return `${i === 0 ? '今晚' : i === 1 ? '明晚' : `${x.getMonth() + 1}/${x.getDate()}（${WD[x.getDay()]}）`} 18:37 起`;
   }
   return '';
 }
