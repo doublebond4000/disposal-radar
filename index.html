@@ -109,7 +109,7 @@ input[type=search]{flex:1;min-width:150px}
 .row{display:grid;grid-template-columns:minmax(140px,1.4fr) 90px 104px repeat(4,minmax(62px,.7fr)) 104px 56px;gap:12px;align-items:center;padding:11px 16px;border-top:1px solid var(--line);text-decoration:none;cursor:pointer;position:relative}
 .row::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--rc,transparent)}
 .row.r1{--rc:var(--lv3)}.row.r2{--rc:var(--lv2)}
-.row.act{grid-template-columns:minmax(140px,1.4fr) 90px 104px 110px 92px 74px 1fr 80px}
+.row.act{grid-template-columns:minmax(140px,1.4fr) 90px 104px 110px 92px 74px 1fr 104px 56px}
 .row:hover,.row:focus-visible{background:var(--panel2);outline:none}
 .row.head{cursor:default;font-size:12px;color:var(--muted);font-weight:600;padding-top:8px;padding-bottom:8px;border-top:0}
 .row.head:hover{background:none}
@@ -498,7 +498,7 @@ function nextPill(s) {
 function prepare() {
   for (const s of DATA.stocks) {
     s._t = tmr(s, K18);                                  // 明日是否被注意（第 1~8 款）
-    s._d = s.fastest === 1 && !s.active ? tmr(s, dispKs(s)) : null;  // 明日是否處置
+    s._d = s.fastest === 1 ? tmr(s, dispKs(s)) : null;  // 明日是否處置（處置中的股票照算：處置期間的注意仍會累計，可能再次處置）
   }
 }
 
@@ -529,6 +529,12 @@ function watchRank(s) {
 const watchList = () => WATCH.map(watchItem).sort((a, b) => watchRank(a) - watchRank(b) || a.code.localeCompare(b.code));
 const ordinal = s => s.nextType === '再次' ? '第二次處置（再次）' : '第一次處置';
 const chgText = s => s.change != null ? fmtChg(s) : s.changePct != null ? `<span class="${s.changePct > 0 ? 'up' : s.changePct < 0 ? 'down' : ''}">${s.changePct > 0 ? '+' : ''}${s.changePct.toFixed(2)}%</span>` : '';
+// 處置中股票的再處置風險（處置期間的注意仍會累計）
+function activeRisk(s) {
+  const d = s._d, t = s._t, tRisk = t && !['none', 'na'].includes(t.lv);
+  if (d && d.lv !== 'none') return `<div class="tm risk">⚠ 明日有再次處置風險：${tmrText(s, d)}<small>處置期間的注意仍會累計，只差 1 日</small></div>`;
+  return `<div class="tm ${tRisk ? '' : 'safe'}">再處置：最快 ${s.fastest} 日<small>${tRisk ? `明日注意：${tmrText(s, t)}，會增加再處置進度` : '明日第 1~8 款都不會觸發'}</small></div>`;
+}
 function watchCard(s) {
   const head = `<div class="t"><span>${esc(s.code)} ${esc(s.name)}</span><span class="px tnum">${s.price != null ? `${fmtPx(s.price)} <span style="font-size:12px">${chgText(s)}</span>` : ''}</span><span class="rm" data-unwatch="${s.code}" role="button" title="移出自選">×</span></div>`;
   if (s.safe) {
@@ -540,7 +546,8 @@ function watchCard(s) {
     const a = s.active, left = bizDaysAfter(DATA.dataDate, a.end);
     return `<a class="wl" href="#/${s.code}" style="--lv:var(--accent)">${head}
       <div class="bd"><span class="badge bact">${a.upcoming ? '即將處置' : '處置中'}</span><span class="badge again">${esc(a.type || '處置')}</span><span class="badge">${md(a.start)}～${md(a.end)}</span></div>
-      <div class="tm risk">${a.upcoming ? `${md(a.start)} 起處置` : `處置中，約再 ${left} 個營業日出關`}<small>${esc(a.reason)}</small></div></a>`;
+      <div class="tm risk">${a.upcoming ? `${md(a.start)} 起處置` : `處置中，約再 ${left} 個營業日出關`}<small>${esc(a.reason)}</small></div>
+      ${activeRisk(s)}</a>`;
   }
   const f = s.fastest, d = s._d, t = s._t;
   const tRisk = t && !['none', 'na'].includes(t.lv);
@@ -663,7 +670,7 @@ function alertPanel() {
   const body = `<div class="alerts">${list.map(s => {
     const lvc = { certain: 'var(--lv3)', flat: 'var(--lv3)', move: 'var(--lv2)', cond: 'var(--lv1)', none: 'var(--ok)', na: 'var(--lv0)' }[s._d.lv];
     return `<a class="al l-${s._d.lv}" href="#/${s.code}" style="--lv:${lvc}">
-      <div class="t"><span>${esc(s.code)} ${esc(s.name)}</span>${s.nextType === '再次' ? '<span class="tag again">再次</span>' : ''}<span class="px tnum">${fmtPx(s.price)} <span style="font-size:12px">${fmtChg(s)}</span></span></div>
+      <div class="t"><span>${esc(s.code)} ${esc(s.name)}</span>${s.active ? `<span class="tag active">${s.active.upcoming ? '即將處置' : '處置中'}</span>` : ''}${s.nextType === '再次' ? '<span class="tag again">再次</span>' : ''}<span class="px tnum">${fmtPx(s.price)} <span style="font-size:12px">${fmtChg(s)}</span></span></div>
       <div class="path">${MKT[s.market]}・${pathText(s)}・處置 ${s.nextPeriod} 日</div>
       <div class="go">${s._d.lv === 'none' ? '' : '明日 '}${tmrText(s, s._d)}</div></a>`;
   }).join('')}</div>`;
@@ -707,7 +714,7 @@ function renderList() {
 function listRows() {
   if (!VIEW.length) return `<div class="empty">沒有符合條件的股票</div>`;
   const head = st.tab === 'active'
-    ? `<div class="row head act"><div>股票</div><div class="num">收盤</div><div class="num">漲跌</div><div>處置期間</div><div>處置別</div><div>剩餘</div><div>處置原因</div><div class="num">成交量</div></div>`
+    ? `<div class="row head act"><div>股票</div><div class="num">收盤</div><div class="num">漲跌</div><div>處置期間</div><div>處置別</div><div>剩餘</div><div>處置原因</div><div class="nx-cell" title="處置期間的注意仍會累計：明日收盤漲跌多少會達第 1~8 款任一款">明日注意</div><div style="text-align:center" title="最快幾個交易日後可能再次處置">再處置</div></div>`
     : `<div class="row head"><div>股票</div><div class="num">收盤</div><div class="num">漲跌</div>${COND.map(c => `<div title="${c.desc}">${c.short}</div>`).join('')}<div class="nx-cell" title="明日收盤漲跌多少會達第 1~8 款任一款（計入處置）">明日注意</div><div style="text-align:center">最快</div></div>`;
   return head + VIEW.map(s => {
     const name = `<div class="name"><span class="t"><span class="star ${isW(s.code) ? 'on' : ''}" data-star="${s.code}" role="button" title="加入／移出自選股">${isW(s.code) ? '★' : '☆'}</span>${esc(s.code)} ${esc(s.name)}</span><span class="c">${MKT[s.market]}${s.active ? `<span class="tag active">${s.active.upcoming ? '即將處置' : '處置中'}</span>` : s.nextType === '再次' ? '<span class="tag again">再次</span>' : ''}${!s.active && s.nextPeriod === 7 ? '<span class="tag" title="計算期間曾因當沖第十三款公布注意，處置期間 7 日">7日</span>' : ''}</span></div>`;
@@ -719,7 +726,8 @@ function listRows() {
         <div><span class="tag ${/二|三|四|再/.test(a.type) ? 'again' : ''}">${esc(a.type || '處置')}</span></div>
         <div style="font-size:13px">${a.upcoming ? '尚未開始' : `約 ${left} 日`}</div>
         <div style="font-size:12.5px;color:var(--muted)">${esc(a.reason)}</div></div>
-        <div class="num vol" style="font-size:13px">${fmtVol(s.volume)}</div></a>`;
+        <div class="nx-cell"><span class="lbl">明日注意</span>${nextPill(s)}</div>
+        <div class="fastc" title="最快幾個交易日後可能再次處置"><div class="fast f${s.fastest}"><b>${s.fastest ?? '-'}</b><small>日</small></div></div></a>`;
     }
     const f = s.fastest;
     return `<a class="row r${f}" href="#/${s.code}">${name}${pc}<div class="pgrid">${COND.map(c => progCell(s, c)).join('')}</div>
@@ -767,7 +775,7 @@ function condCard(k, c, pr, s) {
   if (c.status === 'certain') return `<div class="pzc certain ${+k === 1 ? 'k1' : ''}">${tag}<span class="must">必定</span><span class="tx">依今日資料，明日一定達標</span></div>`;
   let hint = '', sens = '';
   if (+k === 1 && pr.cum5 != null) {
-    hint = `前 5 日漲跌幅加總 ${pr.cum5 > 0 ? '+' : ''}${pr.cum5.toFixed(1)}%；6 日合計需達 ${s.market === 'TWSE' ? 32 : 30}%（或 25% 且價差 ≥ 50 元），並與大盤、同類股差 20% 以上`;
+    hint = `前 5 日漲跌幅加總 ${pr.cum5 > 0 ? '+' : ''}${pr.cum5.toFixed(1)}%；6 日合計需達 ${s.market === 'TWSE' ? '32%（或 25% 且價差 ≥ 50 元）' : '30%（或 23% 且價差 ≥ 40 元）'}，並與大盤、同類股差 20% 以上；每日漲跌幅先捨去到小數 2 位再加總`;
     const m = c.mkt, same = (a, b) => JSON.stringify(a || []) === JSON.stringify(b || []);
     if (m && (!same(m.up, c.ranges) || !same(m.dn, c.ranges))) {
       const t = rs => rs && rs.length ? rs.filter(r => !isAll(r, pr)).map(r => rangeText(r, pr, false)).join(' 或 ') || '任何收盤價' : '不會觸發';
@@ -804,10 +812,10 @@ function predSection(s) {
   if (hidden.length) foot.push(`第${hidden.join('、')}款也可能觸發，但觸發價位已被上面的條件涵蓋（上面那款會先成立），不另列`);
   const nod = K18.filter(k => C[k] && C[k].status === 'nodata');
   if (nod.length) foot.push('尚無資料、無法判斷：' + nod.map(k => `第${k}款（${esc(C[k].note || '缺資料')}）`).join('、') + (nod.includes(7) ? '，21:30 更新後補上' : ''));
-  const willDispose = s.fastest === 1 && !s.active;
+  const willDispose = s.fastest === 1;
   const anyRisk = k1.length + k28.length > 0;
   const warn = willDispose ? (anyRisk
-    ? `<div class="pz-warn">${ICON.alert}<span>已差 1 日達處置條件：明日只要觸發${dispKs(s).length > 1 ? '下列任一款' : '第 1 款'}，就可能進入${s.nextType}處置</span></div>`
+    ? `<div class="pz-warn">${ICON.alert}<span>${s.active ? '處置期間的注意仍會累計，' : ''}已差 1 日達處置條件：明日只要觸發${dispKs(s).length > 1 ? '下列任一款' : '第 1 款'}，就可能${s.active ? '再次被處置' : `進入${s.nextType}處置`}</span></div>`
     : `<div class="pz-warn calm">${ICON.info}<span>已差 1 日達處置條件，但依預測明日第 1~8 款都不會觸發</span></div>`) : '';
   const body = `<div class="pz-px"><span>參考價 <span class="v">${fmtPx(pr.ref)}</span></span><span>漲停 <b class="up">${fmtPx(pr.limitUp)}</b></span><span>跌停 <b class="down">${fmtPx(pr.limitDown)}</b></span></div>
     ${anyRisk ? ladder(pr, [{ label: '第 1 款', cls: 'k1', zones: zones(k1) }, { label: '第 2~8 款', cls: 'k28', zones: zones(k28) }]) : ''}
@@ -846,7 +854,10 @@ function renderDetail(code) {
   if (s.active) {
     const a = s.active;
     ring = `<div class="ring" style="--p:100;--c:var(--accent)"><div>${ICON.lock.replace('<svg', '<svg style="width:26px;height:26px;color:var(--accent)"')}<small>${a.upcoming ? '即將' : '處置中'}</small></div></div>`;
-    verdict = `<div class="verdict hot">${ICON.lock}<span>${a.upcoming ? '即將處置' : '處置中'}：${md(a.start)}～${md(a.end)}　${esc(a.type)}（${esc(a.reason)}）${a.upcoming ? '' : `，剩約 ${bizDaysAfter(DATA.dataDate, a.end)} 個營業日`}</span></div>`;
+    const again = s._d && s._d.lv !== 'none'
+      ? `<span class="k2">⚠ 處置期間的注意仍會累計：再處置只差 1 日，明日 ${tmrText(s, s._d)}，就可能再次被處置</span>`
+      : `<span class="k2">處置期間的注意仍會累計：最快 ${s.fastest} 個交易日後可能再次處置；明日注意：${tmrText(s, s._t)}</span>`;
+    verdict = `<div class="verdict hot">${ICON.lock}<span>${a.upcoming ? '即將處置' : '處置中'}：${md(a.start)}～${md(a.end)}　${esc(a.type)}（${esc(a.reason)}）${a.upcoming ? '' : `，剩約 ${bizDaysAfter(DATA.dataDate, a.end)} 個營業日`}${again}</span></div>`;
   } else {
     const f = s.fastest, c = f === 1 ? 'var(--lv3)' : f === 2 ? 'var(--lv2)' : 'var(--lv1)';
     ring = `<div class="ring" style="--p:${f === 1 ? 92 : f === 2 ? 62 : 32};--c:${c}" title="最快幾個交易日可能處置"><div><b>${f}</b><small>日內</small></div></div>`;
@@ -881,7 +892,7 @@ function renderDetail(code) {
   </div></section>
   ${idx >= 0 ? `<div class="nav-hint">第 ${idx + 1} / ${VIEW.length} 檔　·　↑↓ 切換上下一檔　·　Esc 或右鍵返回</div>` : ''}
 
-  ${s.active ? '' : predSection(s)}
+  ${predSection(s)}
 
   ${card({ icon: 'gauge', c: 'var(--lv2)', title: '處置條件進度', sub: '符合任一條件即可能處置；空心格＝明天若被注意就補上' }, `<div class="cgrid">${COND.map((c, i) => {
     const v = s[c.k], [lbl, lv] = condState(v, c.need), r = Math.min(v / c.need, 1);

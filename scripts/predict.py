@@ -47,12 +47,12 @@ PARAMS = {
         estimated=[],
     ),
     "TPEx": dict(
-        c1=0.30, c1alt=0.25, gap1=50, diff=0.20, px=0.27, minpx=5, pe_sec=65,
+        c1=0.30, c1alt=0.23, gap1=40, diff=0.20, px=0.27, minpx=5, pe_sec=65,   # 次門檻 23%＋價差 40 元：由 2026-09~12 公告反推（最低見 23.38%、40.5 元）
         c2=[(30, 1.00, 0.85), (60, 1.30, 1.10), (90, 1.60, 1.35)], c2x=0.27,
         c3k=5, c3d=4, c3_turn=0.01, c3_vol=300,
         c4t=0.05, c4d=0.03,
         c5r=0.25, c5v=500,
-        c6pe=65, c6pb=5, c6t=0.05, c6v=3000, c6ind=4,
+        c6pe=65, c6pb=5, c6t=0.05, c6v=2000, c6ind=4,   # 量門檻 2000 張：公告最低見 2128 張
         c7cr=0.20, c7mu=0.25, c7su=0.15, c7x=4,
         c9k=5, c9d=4, c9_turn=0.01, c9_vol=300, c9_val=2e7,
         c10cum=0.80, c10cd=0.40, c10t=0.05, c10td=0.03, c10_val=2e8,
@@ -228,6 +228,14 @@ def load_twse_exright(start, end):
 
 
 # ================================================================ 市場資料結構
+def trunc_pct(x):
+    """每日漲跌幅取到百分比小數 2 位、無條件捨去（向 0）。
+    官方累積漲跌幅＝這些截位後的每日漲跌幅加總（2026-09~12 共 500+ 筆注意公告比對，除權息減資日外全數吻合；
+    未截位加總只吻合不到一成，邊界價會差一檔，例 6245 立端 12/9 第一款 107 vs 107.5）"""
+    v = math.trunc(x * 10000 + (1e-7 if x > 0 else -1e-7))
+    return v / 10000
+
+
 def tick(p, etf=False):
     if etf:
         return 0.01 if p < 50 else 0.05
@@ -334,14 +342,14 @@ class Market:
 
     def metrics(self, c, t, P, V):
         m = {}
-        # 累積收盤價漲跌百分比＝最近 6 個有成交營業日（含當日）每日漲跌幅「加總」，
+        # 累積收盤價漲跌百分比＝最近 6 個有成交營業日（含當日）每日漲跌幅（各自截位到 0.01%）「加總」，
         # 不是頭尾收盤價相比（已用公告數字驗證，如 3491 昇達科 11/16 加總 27.23% 與公告一致）
         tr = self.traded_before(c, t, 6)
         if len(tr) == 6 and t - tr[0] <= 8:   # 長期停牌、新上市不足 6 日者不計
             raw, cf = self.raw[c], self.cf[c]
             chg = [raw[tr[k]] / (raw[tr[k - 1]] * cf[tr[k]] / cf[tr[k - 1]]) - 1 for k in range(1, 6)]
             chg.append(P / (raw[tr[5]] * cf[t] / cf[tr[5]]) - 1)
-            m["cum6"] = sum(chg)
+            m["cum6"] = sum(trunc_pct(x) for x in chg)
             m["start6"] = self.px(c, tr[1], t)           # 起迄兩個營業日的「起」
             prev = [self.px(c, i, t) for i in tr[1:]]
             m["max5"], m["min5"] = max(prev), min(prev)
@@ -831,7 +839,8 @@ def summarize(spec, cl, ref, etf, mk, c):
                 b = mid
             else:
                 a = mid
-        out["volume"] = math.ceil(b / 1000)
+        lots = math.ceil(b / 1000 - 1e-6)   # 二分搜尋收斂誤差會讓剛好 2000 張變 2001
+        out["volume"] = lots if volf(lots * 1000, rep) else lots + 1
         if out["status"] == "certain":
             out["status"] = "possible"
         vmax60 = max(mk.vol[c][-60:] or [0])
