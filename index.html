@@ -329,7 +329,8 @@ footer ol,footer ul{margin:8px 0;padding-left:20px}
           <li>只列<b>計入處置的第 1~8 款</b>中明日可能觸發者，條件之間是「或」；觸發價位已被其他較寬鬆條件包含的款次、需異常爆量（超過近 60 日最大量 2 倍）的款次列在附註。</li>
           <li>全市場、同類股平均漲跌幅假設<b>明日大盤平盤</b>（6 日視窗正確往前滑一天）；第一款另列「大盤明日 ±2%」時的觸發價，大盤劇烈波動時請以這個區間為準。</li>
           <li>第 7 款（券資比）看今天的融資融券資料，21:30 更新後即可確定。第 5 款的券商集中、第 6 款的券商／單一投資人路徑、第 8 款（TDR 溢折價）缺公開即時資料，只能部分判斷。</li>
-          <li>櫃買中心未公開完整門檻數字，款次名稱後標「＊」者是依近半年公告反推的推估門檻。</li>
+          <li><b>115/12/18 起新制</b>：第 1 款改為 6 日累積漲跌幅超過 35%，且與全體、同類股平均差 30% 以上；刪除「25%（上櫃 23%）＋價差 50 元（上櫃 40 元）」。上櫃第 2~7 款門檻同時改為與上市一致（例：累積漲跌幅 27%→25%、週轉率 5%→10%、第 3 款最低量 300→500 張、第 6 款量 2,000→3,000 張）。處置條件與天數沒有改變，先前已公布的注意次數照常累計。</li>
+          <li>新制另授權證交所、櫃買中心經會報決議後，可暫停、終止或調整處置，屬個案決定，無法預測。</li>
         </ul></li>
     </ul>
   </details>
@@ -677,6 +678,12 @@ function alertPanel() {
   return card({ icon: 'alert', c: 'var(--accent)', hot: hot > 0, title: '明日可能進處置', sub: `${list.length} 檔只差 1 日・${hot} 檔明日有觸發條件`, right: `<span class="chip">${mdw(nextBizDay(DATA.dataDate))}</span>` }, body);
 }
 
+// 115/12/18 新制提醒（顯示到年底）
+function ruleNote() {
+  if (DATA.dataDate < '2026-12-17' || DATA.dataDate > '2026-12-31') return '';
+  return `<div class="banner" style="cursor:default"><span style="color:var(--info);display:inline-flex">${ICON.info.replace('<svg', '<svg style="width:18px;height:18px"')}</span><span><b>12/18 起注意股新制</b>：第 1 款放寬為 6 日累積逾 35%（差幅 30%），刪除價差條款；上櫃各款改與上市一致。明日預測已套用新制，先前的注意次數照常累計。</span></div>`;
+}
+
 function renderList() {
   const all = DATA.stocks;
   const mk = s => st.market === 'all' || s.market === st.market;
@@ -693,6 +700,7 @@ function renderList() {
   </div>
   ${st.tab === 'watch' ? watchPanel() : ''}
   ${st.tab === 'risk' && wRisk.length ? `<div class="banner" data-tab="watch"><span style="color:#f5b301;font-size:18px">★</span><span>自選股中 <b>${wRisk.map(s => `${esc(s.code)} ${esc(s.name)}`).join('、')}</b> 明日有處置風險</span><span style="margin-left:auto;color:var(--muted);white-space:nowrap">查看 ›</span></div>` : ''}
+  ${ruleNote()}
   ${st.tab === 'risk' ? `${alertPanel()}
   <div class="stats">${counts.map((n, i) => `<button class="stat" style="--c:${colors[i]}" data-fast="${i + 1}" aria-pressed="${st.fast === i + 1}"><b>${n}</b><span>最快 ${i + 1} 日可能處置</span></button>`).join('')}
     <button class="stat" style="--c:var(--info)" data-tab="active"><b>${all.filter(s => s.active && mk(s)).length}</b><span>處置中／即將處置</span></button></div>` : ''}
@@ -775,7 +783,8 @@ function condCard(k, c, pr, s) {
   if (c.status === 'certain') return `<div class="pzc certain ${+k === 1 ? 'k1' : ''}">${tag}<span class="must">必定</span><span class="tx">依今日資料，明日一定達標</span></div>`;
   let hint = '', sens = '';
   if (+k === 1 && pr.cum5 != null) {
-    hint = `前 5 日漲跌幅加總 ${pr.cum5 > 0 ? '+' : ''}${pr.cum5.toFixed(1)}%；6 日合計需達 ${s.market === 'TWSE' ? '32%（或 25% 且價差 ≥ 50 元）' : '30%（或 23% 且價差 ≥ 40 元）'}，並與大盤、同類股差 20% 以上；每日漲跌幅先捨去到小數 2 位再加總`;
+    const r1 = pr.rule1 || [.35, .30, null, null], pc = v => Math.round(v * 100) + '%';
+    hint = `前 5 日漲跌幅加總 ${pr.cum5 > 0 ? '+' : ''}${pr.cum5.toFixed(1)}%；6 日合計需超過 ${pc(r1[0])}${r1[2] ? `（或 ${pc(r1[2])} 且價差 ≥ ${r1[3]} 元）` : ''}，並與大盤、同類股差 ${pc(r1[1])} 以上；每日漲跌幅先捨去到小數 2 位再加總`;
     const m = c.mkt, same = (a, b) => JSON.stringify(a || []) === JSON.stringify(b || []);
     if (m && (!same(m.up, c.ranges) || !same(m.dn, c.ranges))) {
       const t = rs => rs && rs.length ? rs.filter(r => !isAll(r, pr)).map(r => rangeText(r, pr, false)).join(' 或 ') || '任何收盤價' : '不會觸發';

@@ -3,8 +3,9 @@
 下個交易日注意預測：第 1~14 款的觸發價／觸發量
 
 依據：
-  證交所「公布或通知注意交易資訊暨處置作業要點第四條異常標準之詳細數據及除外情形」(115.08.03)
-  櫃買中心同名規定（主要門檻官方 PDF 未全文公開，部分由半年公告資料反推，見 PARAMS 註記）
+  證交所「公布或通知注意交易資訊暨處置作業要點第四條異常標準之詳細數據及除外情形」(115.08.03；115.12.17 修正第 2 條第 1 項)
+  櫃買中心同名規定（115.12.17 證櫃視字第11512066551號，修正條文對照表列出新舊門檻全文）
+  兩者新制都自 115.12.18 起實施；判定日 < 12/18 用 PARAMS（舊制），≥ 12/18 用 PARAMS_NEW（上櫃與上市門檻一致）
 
 做法：
   1. 抓近 ~95 個交易日的全市場行情、融資券、當沖、借券、本益比，快取在 cache/（不進 git）
@@ -29,10 +30,13 @@ FLAT_TOMORROW = True   # False＝舊做法（沿用今天的 6 日視窗），�
 COMMON_RE = re.compile(r"^[1-9]\d{3}$")          # 普通股（含 TDR 91xx）
 KEEP_RE = re.compile(r"^(?:[1-9]\d{3}[A-Z]?|00\d{2,4}[A-Z]?)$")
 
-# 「推估」＝官方全文未公開，依 115/06~11 公告最小值反推
+NEW_RULE_DATE = date(2026, 12, 18)   # 新制第一個判定日
+LAST_OLD_DAY = date(2026, 12, 17)    # 舊制最後一個交易日（資料日到這天時，「明天」就適用新制）
+
+# 舊制（115/12/17 以前）。c1diff＝第一款與全體、同類股的差幅；diff＝第 3~7 款的差幅
 PARAMS = {
     "TWSE": dict(
-        c1=0.32, c1alt=0.25, gap1=50, diff=0.20, px=0.25, minpx=5, pe_sec=60,
+        c1=0.32, c1alt=0.25, gap1=50, c1diff=0.20, diff=0.20, px=0.25, minpx=5, pe_sec=60,
         c2=[(30, 1.00, 0.85), (60, 1.30, 1.10), (90, 1.60, 1.35)], c2x=0.25,
         c3k=5, c3d=4, c3_turn=0.001, c3_vol=500,
         c4t=0.10, c4d=0.05,
@@ -47,21 +51,31 @@ PARAMS = {
         estimated=[],
     ),
     "TPEx": dict(
-        c1=0.30, c1alt=0.23, gap1=40, diff=0.20, px=0.27, minpx=5, pe_sec=65,   # 次門檻 23%＋價差 40 元：由 2026-09~12 公告反推（最低見 23.38%、40.5 元）
+        c1=0.30, c1alt=0.23, gap1=40, c1diff=0.20, diff=0.20, px=0.27, minpx=5, pe_sec=65,
         c2=[(30, 1.00, 0.85), (60, 1.30, 1.10), (90, 1.60, 1.35)], c2x=0.27,
         c3k=5, c3d=4, c3_turn=0.01, c3_vol=300,
         c4t=0.05, c4d=0.03,
         c5r=0.25, c5v=500,
-        c6pe=65, c6pb=5, c6t=0.05, c6v=2000, c6ind=4,   # 量門檻 2000 張：公告最低見 2128 張
-        c7cr=0.20, c7mu=0.25, c7su=0.15, c7x=4,
+        c6pe=65, c6pb=4, c6t=0.05, c6v=2000, c6ind=2,
+        c7cr=0.20, c7mu=0.20, c7su=0.10, c7x=4,
         c9k=5, c9d=4, c9_turn=0.01, c9_vol=300, c9_val=2e7,
         c10cum=0.80, c10cd=0.40, c10t=0.05, c10td=0.03, c10_val=2e8,
         c12r=0.09, c12x=4, c12_turn=0.003, c12_vol=500, c12_sbl=100,
         c13r=0.60, c13_turn=0.05, c13_val=2e8, c13_dt=2000,
         pe_none_neg=True,   # 視為負值：召回 95%／精確 88%；不視為負值：92%／91%，預警取召回高者
-        estimated=[1, 2, 5, 6, 7, 10, 12],
+        estimated=[2, 10],
     ),
 }
+# 新制（115/12/18 起）：第一款 35%、差幅 30%，刪除「25%＋價差 50 元」（上櫃 23%＋40 元）；
+# 上市其餘款次不變，上櫃全部改為與上市相同
+_NEW = {**PARAMS["TWSE"], "c1": 0.35, "c1diff": 0.30, "c1alt": None, "gap1": None}
+PARAMS_NEW = {"TWSE": _NEW, "TPEx": dict(_NEW)}
+
+
+def params_for(name, days, t):
+    """判定日 days[t] 適用的門檻；t==len(days) 代表下一個交易日"""
+    new = days[t] >= NEW_RULE_DATE if t < len(days) else days[-1] >= LAST_OLD_DAY
+    return (PARAMS_NEW if new else PARAMS)[name]
 
 CLAUSE_NAMES = {
     1: "累積漲跌幅異常", 2: "中長期漲跌幅異常", 3: "漲跌異常＋成交量放大", 4: "漲跌異常＋週轉率過高",
@@ -263,7 +277,6 @@ class Market:
     def __init__(self, name, days, quotes, info, exr, side):
         """days: 交易日（舊→新，最後一天＝T）；quotes: 每日行情 dict；side: 其他逐日資料 {src: [dict per day]}"""
         self.name, self.days, self.n = name, days, len(days)
-        self.P = PARAMS[name]
         self.idx = {d: i for i, d in enumerate(days)}
         n = self.n
         codes = set()
@@ -438,7 +451,8 @@ class Clauses:
     """對單一股票、判定日 t 建立各款的價格條件 px(P) 與量條件 vol(V, P)。"""
 
     def __init__(self, mk, c, t, notices):
-        self.mk, self.c, self.t, self.P = mk, c, t, mk.P
+        self.mk, self.c, self.t = mk, c, t
+        self.P = params_for(mk.name, mk.days, t)
         self.etf = c.startswith("00")
         self.common = bool(COMMON_RE.match(c))
         self.av = mk.averages(t)
@@ -481,15 +495,16 @@ class Clauses:
             return None
         return self.pe_raw[1] * P / self.base_close if self.t >= self.mk.n else self.pe_raw[1]
 
-    def px_part(self, P, thr):
+    def px_part(self, P, thr, diff=None):
+        diff = self.P["diff"] if diff is None else diff
         m = self.m(P)
         x = m.get("cum6")
         if x is None or abs(x) <= thr:
             return False
         sign = 1 if x > 0 else -1
-        if (x - self.av["all"]["cum6"]) * sign < self.P["diff"]:
+        if (x - self.av["all"]["cum6"]) * sign < diff:
             return False
-        return self.sector_ok("cum6", x, self.P["diff"], sign, P)
+        return self.sector_ok("cum6", x, diff, sign, P)
 
     # ---- 第一款
     def c1(self):
@@ -500,9 +515,9 @@ class Clauses:
         def px(p):
             if p < P["minpx"]:
                 return False
-            if self.px_part(p, P["c1"]):
+            if self.px_part(p, P["c1"], P["c1diff"]):
                 return True
-            if self.px_part(p, P["c1alt"]):
+            if P["c1alt"] and self.px_part(p, P["c1alt"], P["c1diff"]):
                 s = self.m(p).get("start6")
                 return s is not None and abs(p - s) >= P["gap1"]
             return False
@@ -910,7 +925,8 @@ def predict_all(stocks, notices, days, today=None):
             "cum5": round(m5["cum6"] * 100, 2) if "cum6" in m5 else None,
             "start6": round(m5["start6"], 2) if m5.get("start6") else None,
             "avgVol5": round(sum(vol5) / len(vol5) / 1000) if vol5 else None,
-            "estimated": PARAMS[mk.name]["estimated"],
+            "estimated": cls.P["estimated"],
+            "rule1": [cls.P["c1"], cls.P["c1diff"], cls.P["c1alt"], cls.P["gap1"]],   # 第一款門檻：累積、差幅、次門檻、價差
             "clauses": {str(k): v for k, v in res.items()},
         }
     return out
